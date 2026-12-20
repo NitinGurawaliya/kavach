@@ -9,28 +9,33 @@ app, it:
 3. **WhatsApps the son/daughter** what is happening, with the exact words that gave it away,
 4. shows everything live on a dashboard: transcript, risk meter, and *why* it was flagged.
 
-It works with **any phone** — including the basic Android or feature phone most parents use —
-because the parent just merges the call with the Kavach number. No app on the parent's phone.
+Since the Android app (`../android`), the parent does nothing at all: Kavach is the parent's
+**default phone app**, and when they answer an unknown number it **merges the Kavach line into the
+call automatically**, sends on-phone signals (banking app / AnyDesk opened during the call, call
+length), shows warnings on screen, and **cuts the call when a scam is near-certain**, telling the
+parent why in Hindi. Without the app, the parent can still merge the Kavach number by hand.
 
 ---
 
 ## How it works
 
 ```
-Scammer ──call──▶ Parent's phone ──"Add call" + "Merge"──▶ Kavach number (Twilio)
-                                                               │  live audio (8 kHz µ-law)
-                                                               ▼
-                                                     Kavach server (this repo)
-                                         ┌───────────────────┼────────────────────┐
-                                         ▼                   ▼                    ▼
-                                Deepgram live STT     Red-flag rules        AI judge (Claude)
-                                (Hindi/English mix)   (instant, offline)    (explains + scores)
-                                         └───────────────────┼────────────────────┘
-                                                     risk 0–100, never drops mid-call
-                                                               │
-                                ≥40 caution: soft beep    ≥70 scam: 3 beeps + WhatsApp
-                                                               ▼
-                                         Parent + family on WhatsApp · Live dashboard
+Scammer ──call──▶ Parent's phone (Kavach = default dialer)
+                     │ parent answers an unknown number
+                     ├── POST /api/calls/start, wss /app (live link), signals every 5 s
+                     └── auto "Add call" + "Merge" ──▶ Kavach line (Twilio number)
+                                                          │ live audio (8 kHz µ-law), /voice -> /media
+                                                          ▼
+                                                Kavach server (this folder)
+                              ┌─────────────────────────┼──────────────────────────┐
+                              ▼                         ▼                          ▼
+                   Sarvam live STT (codemix)   Red-flag rules (instant)   AI judge (Gemini on Vertex)
+                              └─────────────────────────┼──────────────────────────┘
+                              risk 0–100 (+ device signals), never drops mid-call
+                                                         │
+     ≥40 caution: app banner, soft beep, WhatsApp heads-up to the child
+     ≥70 scam: red banner, 3 beeps, WhatsApp child + parent
+     scam AND near-certain (OTP/PIN/remote-app ask, AI ≥ 85, AnyDesk on screen): app cuts the call
 ```
 
 **Two layers of detection, on purpose**
@@ -51,8 +56,9 @@ The risk only goes **up** during a call, so a scammer who calms down can't clear
 
 ```bash
 npm install
-npm test                 # 19 tests
-npm run simulate         # replays 4 sample calls in the terminal
+npm test                 # 40 tests
+npm run simulate         # replays the sample calls in the terminal (rules only)
+npm run simulate:full    # the whole app + Twilio flow, ending in an auto-cut
 npm start                # dashboard at http://localhost:3000
 ```
 
@@ -63,20 +69,44 @@ Without keys it runs on the rules and shows the WhatsApp messages as a preview.
 ## Turn on the live phone line
 
 1. `cp .env.example .env` and fill in:
-   - `DEEPGRAM_API_KEY` (free credits at deepgram.com) — live speech-to-text
-   - `ANTHROPIC_API_KEY` — the AI judge
-   - Twilio `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`
-   - `PARENT_NAME`, `PARENT_PHONE`, `FAMILY_CONTACTS=Name:+91...`
-2. Expose the server: `npx ngrok http 3000`, put the https URL in `PUBLIC_URL`.
+   - `SARVAM_API_KEY` — live speech-to-text (`STT_PROVIDER=sarvam`, default). Deepgram still works with `STT_PROVIDER=deepgram`.
+   - AI judge (`LLM_PROVIDER=vertex`, default): either `VERTEX_API_KEY` (Vertex AI express mode),
+     or a service account: `GOOGLE_APPLICATION_CREDENTIALS=/path/key.json` + `VERTEX_PROJECT`
+     (+ `VERTEX_LOCATION`, default `asia-south1`). Model `VERTEX_MODEL` (default `gemini-3.8-flash`).
+     Anthropic still works with `LLM_PROVIDER=anthropic`.
+   - Twilio `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `KAVACH_LINE_NUMBER` (your Twilio voice number, E.164).
+   - `PARENT_NAME`, `PARENT_PHONE`, `FAMILY_CONTACTS` are only for calls without the app; app
+     families register themselves (`POST /api/families`, stored in `DATA_DIR/families.json`).
+2. Expose the server:
+   - **Local + ngrok**: `npm start`, then `npx ngrok http 3000`, put the https URL in `PUBLIC_URL` and restart.
+   - **Render**: `render.yaml` is a blueprint (Node 20, `npm start`, health check `/api/status`,
+     a disk for `families.json`). Set the secret env vars in the Render dashboard.
 3. Buy a Twilio voice number. Under **A call comes in** set *Webhook* → `https://<PUBLIC_URL>/voice` (HTTP POST).
-4. WhatsApp alerts: join the Twilio WhatsApp sandbox from the parent's and your phone
-   (send the join code to +1 415 523 8886). `TWILIO_FROM=whatsapp:+14155238886`.
-5. Test: call your mobile from another phone, tap **Add call**, dial the Kavach number,
-   tap **Merge**. Read out one of the sample scripts and watch the dashboard.
+4. WhatsApp alerts: the child joins the Twilio WhatsApp sandbox (send the join code to +1 415 523 8886),
+   `TWILIO_FROM=whatsapp:+14155238886`. **Free-form WhatsApp messages only arrive within 24 h of the
+   child last messaging the sandbox**, and a sandbox join lasts 3 days. Set the sandbox's
+   "When a message comes in" webhook to `https://<PUBLIC_URL>/whatsapp/incoming`, and have the child
+   send "hi" daily, or use `ALERT_CHANNEL=both` with `TWILIO_SMS_FROM` for SMS too.
+5. Build the app with `kavach.serverUrl=https://<PUBLIC_URL>` in `android/local.properties`
+   (or type the URL under *Advanced* in setup), install it, run setup.
+
+### App API (all but registration need `Authorization: Bearer <deviceToken>`)
+
+| Endpoint | What |
+|---|---|
+| `POST /api/families` | setup: child/parent names and numbers, language, consentAt → `{familyId, deviceToken, kavachLineNumber, viewKey, dashboardUrl}`; WhatsApps the child a welcome |
+| `POST /api/calls/start` | parent answered an unknown number `{otherNumber, test?}` → `{callId}` |
+| `POST /api/calls/signal` | `{callId, signals:{call_duration_min, banking_app_foreground, remote_app_foreground, remote_app_installed_during_call, foreground_app}}` |
+| `POST /api/calls/note` | merge result `{callId, event:'merged'|'merge_failed', detail}` |
+| `POST /api/calls/end` | `{callId}` |
+| `POST /api/debug/log` | `{entries:[{t, msg}]}` from the phone's debug log |
+| `wss /app?token=…` | server → app: `{"type":"risk",…}` and `{"type":"cut",…}` |
+| `GET /f/{familyId}?k={viewKey}` | the family's dashboard (calls, signals, cuts, phone debug log) |
+
+**Pairing** a Twilio call to a family: by `From` = the family's parent phone; else the most recent
+`/api/calls/start` (any family) in the last 30 s with no Twilio leg; else it's shown as "Unpaired call".
 
 Notes:
-- Speech-to-text language: `DG_LANGUAGE=multi` handles mixed Hindi/English where your
-  Deepgram plan supports it with phone audio; if not, use `hi` or `en-IN`.
 - Twilio trial accounts play a short notice at the start of each call; upgrading removes it.
 - Dialling a US Twilio number from India costs ISD rates. For an Indian product, move the
   number to an Indian telephony provider that offers live audio streaming (e.g. Exotel or Plivo);
@@ -90,33 +120,39 @@ Notes:
 |---|---|
 | `src/server.js` | Web server: Twilio webhook `/voice`, audio socket `/media`, dashboard socket `/live`, demo API |
 | `src/twilio-media.js` | Receives call audio from Twilio, sends it to speech-to-text, plays beeps back |
-| `src/stt/deepgram.js` | Live speech-to-text over WebSocket |
+| `src/stt/sarvam.js`, `src/stt/deepgram.js` | Live speech-to-text (Sarvam default, Deepgram fallback) |
+| `src/analyzer/vertex.js` | Gemini on Vertex AI (express-mode key or service account) |
+| `src/analyzer/signals.js`, `src/analyzer/autocut.js` | Device-signal scoring, the near-certain auto-cut rule |
+| `src/store.js`, `src/calls.js`, `src/devices.js` | Families (JSON file), protected calls + Twilio pairing, app live link |
 | `src/analyzer/rules.js` | Red-flag rules for Indian scams (English, Hindi, Hinglish) |
-| `src/analyzer/llm.js` | AI judge prompt and JSON parsing |
+| `src/analyzer/llm.js` | AI judge prompt, provider switch and JSON parsing |
 | `src/analyzer/session.js` | One call: transcript, risk, levels, when to ask the AI |
 | `src/guardian.js` | Turns level changes into beeps, WhatsApp alerts and dashboard updates |
 | `src/alerts.js` | WhatsApp/SMS via Twilio, the parent and family messages |
 | `src/audio/mulaw.js` | Generates the warning beep in phone audio format |
 | `src/demo.js`, `samples/` | Demo calls replayed as if live |
-| `public/` | Dashboard |
+| `public/` | Dashboard (`index.html`) and family dashboard (`family.html`) |
+| `src/simulate-full.js` | `npm run simulate:full`: the whole app + Twilio flow, no phone needed |
 
 ---
 
 ## Responsible AI
 
-- **The parent stays in control.** Kavach never hangs up or blocks anything; it warns.
+- **Cuts only when near-certain.** Kavach hangs up only when the level is scam *and* there is an
+  OTP/PIN/card or remote-app request, an AI risk ≥ 85, or a remote-control app on screen. Otherwise
+  it warns. It never touches saved contacts, outgoing or emergency calls, or test calls.
+- **Consent.** The app asks the parent, out loud in Hindi, before protecting anything.
 - **Explains every alert** with the exact words that triggered it — no black-box "scam!".
 - **No audio is stored.** Audio goes straight to speech-to-text; transcripts live in memory
   for the dashboard and are gone when the server restarts.
-- **Consent.** The parent adds Kavach to their own call. Check local rules before
-  monitoring calls you are not part of.
+- Check local rules before monitoring calls; Kavach only joins calls on the consenting parent's own phone.
 - **Does not over-flag.** A genuine clinic reminder, a delivery asking for a pin code, or
   "police station ke paas milte hain" stay safe (see `test/rules.test.js`).
-- **Degrades safely.** If the AI or speech service fails, the rules keep working.
+- **Degrades safely.** If the AI or speech service fails, the rules keep working; if the merge
+  fails, the app drops the Kavach line, takes the parent off hold and continues with on-phone signals.
 
 ## What's next
 
-- Indian languages beyond Hindi (Kannada, Tamil, Telugu, Bengali, Marathi) via an Indian STT provider.
+- Indian languages beyond Hindi (Kannada, Tamil, Telugu, Bengali, Marathi): Sarvam already supports them (`SARVAM_LANGUAGE`).
 - Ring the son/daughter automatically and conference them into the call.
-- Auto-join: carrier-level call forwarding for unknown numbers, so the parent does nothing.
 - Learn new scam scripts from reports on the National Cyber Crime portal (1930).
