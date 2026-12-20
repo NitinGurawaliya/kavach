@@ -1,0 +1,11 @@
+{
+  "id": "genuine-clinic",
+  "title": "Genuine call: clinic reminder",
+  "lines": [
+    { "speaker": "Caller", "text": "Namaste aunty, main Sunrise clinic se Priya bol rahi hoon.", "delayMs": 1200 },
+    { "speaker": "Caller", "text": "Kal subah das baje Doctor Sharma ke saath aapka sugar test ka appointment hai, bas confirm karna tha.", "delayMs": 2600 },
+    { "speaker": "Parent", "text": "Haan beta, main aa jaungi.", "delayMs": 1800 },
+    { "speaker": "Caller", "text": "Theek hai aunty, khali pet aana hai, raat ko das baje ke baad kuch mat khaiye. Purani reports bhi le aaiye.", "delayMs": 2600 },
+    { "speaker": "Parent", "text": "Achha, theek hai. Dhanyavaad.", "delayMs": 1600 }
+  ]
+}

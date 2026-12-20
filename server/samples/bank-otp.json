@@ -1,0 +1,12 @@
+{
+  "id": "bank-otp",
+  "title": "\"Bank\" KYC + OTP",
+  "lines": [
+    { "speaker": "Caller", "text": "Namaste uncle, main SBI head office se bol raha hoon. Aapka KYC update nahi hua hai.", "delayMs": 1200 },
+    { "speaker": "Parent", "text": "Achha, toh kya karna hai?", "delayMs": 1800 },
+    { "speaker": "Caller", "text": "Agar aaj raat tak update nahi hua toh aapka account block ho jayega aur pension bhi ruk jayegi.", "delayMs": 2600 },
+    { "speaker": "Caller", "text": "Main abhi process kar raha hoon, aapke phone pe ek 6 digit code aaya hoga, woh jaldi bata dijiye.", "delayMs": 2800 },
+    { "speaker": "Parent", "text": "Haan ek message aaya hai, ruko dekhta hoon.", "delayMs": 2000 },
+    { "speaker": "Caller", "text": "Haan wahi OTP bataiye, aur call mat kaatna, warna process cancel ho jayega.", "delayMs": 2400 }
+  ]
+}

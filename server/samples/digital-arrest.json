@@ -1,0 +1,13 @@
+{
+  "id": "digital-arrest",
+  "title": "\"Mumbai Police\" digital arrest",
+  "lines": [
+    { "speaker": "Caller", "text": "Hello, main FedEx courier office se bol raha hoon. Aapke naam ka parcel Mumbai customs ne seize kiya hai.", "delayMs": 1200 },
+    { "speaker": "Parent", "text": "Mera parcel? Maine to koi parcel nahi bheja.", "delayMs": 2200 },
+    { "speaker": "Caller", "text": "Ma'am parcel mein five passport aur MD drugs mile hain, aapka Aadhaar card us se link hai. Main call Mumbai police ko transfer kar raha hoon.", "delayMs": 2600 },
+    { "speaker": "Caller", "text": "Main Inspector Rathore, cyber crime Mumbai police se. Aapke naam pe money laundering ka case registered against you hai, FIR darj ho chuki hai.", "delayMs": 3000 },
+    { "speaker": "Parent", "text": "Arre bhagwan, maine kuch nahi kiya.", "delayMs": 2000 },
+    { "speaker": "Caller", "text": "Aap digital arrest mein hain. Video call pe rahiye, camera on rakhiye, aur kisi ko mat bataiye, apne bete ko bhi nahi, warna aapko abhi giraftaar karenge.", "delayMs": 3200 },
+    { "speaker": "Caller", "text": "Verification ke liye aapko apne account ka paisa RBI verification account mein transfer karna hoga, investigation ke baad wapas mil jayega.", "delayMs": 3200 }
+  ]
+}

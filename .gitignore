@@ -1,0 +1,8 @@
+node_modules/
+.env
+*.keystore
+local.properties
+.gradle/
+build/
+.idea/
+service-account*.json

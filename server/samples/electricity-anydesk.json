@@ -1,0 +1,11 @@
+{
+  "id": "electricity-anydesk",
+  "title": "Electricity cut + remote app (Hindi)",
+  "lines": [
+    { "speaker": "Caller", "text": "नमस्ते, मैं बिजली विभाग से बोल रहा हूँ। आपका पिछला बिल अपडेट नहीं हुआ है।", "delayMs": 1200 },
+    { "speaker": "Caller", "text": "आज रात नौ बजे आपकी बिजली कट जाएगी, तुरंत अपडेट करना होगा।", "delayMs": 2600 },
+    { "speaker": "Parent", "text": "अरे, मैंने तो बिल भर दिया था।", "delayMs": 1800 },
+    { "speaker": "Caller", "text": "Main aapki help karta hoon, Play Store se AnyDesk app download kariye aur jo number aaye woh mujhe bataiye.", "delayMs": 3000 },
+    { "speaker": "Caller", "text": "Fir sirf das rupaye ka payment kariye, phone pe karo, main screen pe dekh lunga.", "delayMs": 2800 }
+  ]
+}
