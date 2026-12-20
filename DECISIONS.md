@@ -1,0 +1,54 @@
+# Decisions
+
+One line each: decision — why. Doc URLs used are listed at the end.
+
+## Process
+- Commits are local only (no GitHub remote in this session) — owner's instruction; push in the morning.
+- Hard stop at 04:45 IST, no new features after 04:30 IST — owner's instruction. Unfinished items are listed in STATUS.md.
+
+## Server
+- Sarvam STT uses the **Realtime** endpoint `wss://api.sarvam.ai/speech-to-text-realtime/ws` with `saaras:v4`, not `/speech-to-text/ws` as PLAN.md says — the current docs call `/speech-to-text/ws` legacy and say new code should use `saaras:v4`; `saaras:v3` is legacy.
+- Sarvam: audio is sent as 16-bit PCM (`encoding=linear16`, `sample_rate=8000` on the connection) converted from Twilio µ-law with `mulawToLinear` — the plan asks for PCM, and the Realtime API takes 8 kHz only as a connection parameter. Sarvam also accepts `mulaw` directly; `SARVAM_ENCODING=mulaw` switches to that with no conversion.
+- Sarvam: about 250 ms of audio per `audio_input` message (4,000 bytes of PCM) — this stays well under the 16,000-byte frame cap the docs give for `stream_type=fast`.
+- Sarvam: endpointing is the default `vad`, so finals arrive when the speaker pauses. The `flush` message only works with `endpointing=manual`, so it isn't used. On close the client sends `{"event":"end"}`.
+- Sarvam: auth uses the `Api-Subscription-Key` header — per the "Instructions for AI agents" page.
+- Sarvam: used raw `ws`, not the `sarvamai` SDK — the SDK (1.1.23) wraps the legacy endpoint plus a reconnecting socket, and raw `ws` matches the existing Deepgram class and is easy to test.
+- Vertex default model `gemini-3.8-flash` — `gemini-2.5-flash` was retired on 2026-10-20 according to the model-versions page; 3.8 Flash is the current GA Flash and is listed for Asia Pacific (Mumbai). It can be changed with `VERTEX_MODEL`.
+- Vertex default location `asia-south1` (Mumbai) — the model is listed there; `VERTEX_LOCATION=global` also works.
+- Vertex express mode (`VERTEX_API_KEY`) uses the global endpoint `https://aiplatform.googleapis.com/v1/publishers/google/models/MODEL:generateContent` with the `x-goog-api-key` header — per the express-mode overview. Note: that page's express-mode model list did not include 3.8 Flash yet; if express mode rejects the model, set `VERTEX_MODEL=gemini-3-flash-preview`.
+- Vertex: `thinkingConfig.thinkingLevel=LOW` (configurable with `VERTEX_THINKING_LEVEL`) — Gemini 3+ uses `thinking_level`, and `thinkingBudget` is deprecated and returns 400 on newer models. LOW keeps latency down on a live call.
+- Vertex: `responseMimeType: application/json`, with no `responseSchema` — the docs warn that the schema's property order must match the prompt; the existing prompt already describes the JSON, and `extractJson`/`clampResult` still guard the output.
+- Service-account auth uses `google-auth-library` (only loaded when `VERTEX_API_KEY` is not set).
+- WhatsApp: alerts are free-form text. Twilio's docs say free-form messages only reach a user within 24 h of that user messaging the sandbox (and a sandbox join lasts 3 days). Mitigation: a `/whatsapp/incoming` webhook replies "Kavach is active", so the child can re-open the window by sending "hi"; also `ALERT_CHANNEL=both` sends SMS too. This is in the morning checklist.
+- WhatsApp sandbox sends at most 1 message per 3 s — the alert sender spaces messages 3.1 s apart when `TWILIO_FROM` is the sandbox number.
+- Families are stored in a JSON file (`DATA_DIR/families.json`), written atomically (tmp file + rename) — as the plan says; no database.
+- Device tokens and dashboard view keys are random 32-byte hex, compared with timing-safe equality.
+- Auto-cut rule implemented exactly as §5.4: level scam AND (critical rule hit OR AI risk ≥ 85 OR remote_app_foreground). Never on caution; never on test calls.
+- Signal scores are folded in as a separate "signals" score: remote app floor 80; banking app +20; >20 min +15; >45 min +25 (these two don't stack, the larger applies).
+
+## Android
+- AGP 9.5.3 + Gradle 9.9.4 + Kotlin 2.4.21 (Compose compiler plugin), compileSdk/targetSdk 37 — the latest stable versions on Google Maven / the SDK repository today. AGP 9 has built-in Kotlin, so there is no kotlin-android plugin (per the AGP 9 release notes).
+- Settings are stored in plain app-private SharedPreferences, not EncryptedSharedPreferences — androidx.security-crypto is deprecated; the plan allows "DataStore if simpler". The device token only grants access to this family's data on the Kavach server.
+- WebSocket via OkHttp — the standard, well-tested choice; no push service needed.
+- Recent calls screen skipped — the plan allows this when time is short.
+- `screen_unlocked_many_times` signal skipped — optional in the plan.
+- Merge logic is in a pure-Kotlin state machine (`core/MergeStateMachine.kt`) behind a `CallHandle` interface, so it is JVM-unit-testable without a phone.
+
+## Doc URLs used
+- Sarvam Realtime STT: https://docs.sarvam.ai/api-reference/speech-to-text/transcribe/realtime/ws.md
+- Sarvam agent rules (auth header, models): https://docs.sarvam.ai/api/developer-tools/build-with-ai.md
+- Vertex express mode: https://cloud.google.com/vertex-ai/generative-ai/docs/start/express-mode/overview
+- Vertex model versions / retirement: https://cloud.google.com/vertex-ai/generative-ai/docs/learn/model-versions
+- Vertex locations: https://cloud.google.com/vertex-ai/generative-ai/docs/learn/locations
+- Vertex Gemini 3.8 Flash: https://cloud.google.com/vertex-ai/generative-ai/docs/models/gemini/3-8-flash
+- Vertex JSON output: https://cloud.google.com/vertex-ai/generative-ai/docs/multimodal/control-generated-output
+- Vertex thinking: https://cloud.google.com/vertex-ai/generative-ai/docs/thinking
+- Twilio Media Streams: https://www.twilio.com/docs/voice/media-streams and https://www.twilio.com/docs/voice/media-streams/websocket-messages
+- Twilio `<Stream>` TwiML: https://www.twilio.com/docs/voice/twiml/stream
+- Twilio WhatsApp sandbox: https://www.twilio.com/docs/whatsapp/sandbox ; API: https://www.twilio.com/docs/whatsapp/api
+- Android InCallService: https://developer.android.com/reference/android/telecom/InCallService
+- Android Call (conference, mergeConference, hold): https://developer.android.com/reference/android/telecom/Call
+- Android TelecomManager.placeCall: https://developer.android.com/reference/android/telecom/TelecomManager
+- Android RoleManager: https://developer.android.com/reference/android/app/role/RoleManager
+- Android TelephonyManager.isEmergencyNumber: https://developer.android.com/reference/android/telephony/TelephonyManager
+- AGP 9 / built-in Kotlin: https://developer.android.com/build/releases/agp-9-0-0-release-notes and https://developer.android.com/build/migrate-to-built-in-kotlin

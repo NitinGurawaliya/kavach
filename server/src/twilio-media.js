@@ -1,7 +1,7 @@
 // Handles the live audio stream Twilio opens for each protected call.
 // Twilio sends JSON messages: connected -> start -> media (base64 µ-law) ... -> stop.
 import { CallSession } from './analyzer/session.js';
-import { DeepgramStream } from './stt/deepgram.js';
+import { createStt } from './stt/index.js';
 import { guard } from './guardian.js';
 import { publish } from './hub.js';
 import { features } from './config.js';
@@ -34,10 +34,10 @@ export function handleTwilioStream(ws) {
         session.emit('update', session.snapshot());
 
         if (!features.stt) {
-          publish({ type: 'warning', message: 'DEEPGRAM_API_KEY is not set, so live calls cannot be transcribed.' });
+          publish({ type: 'warning', message: 'Speech-to-text key is not set (SARVAM_API_KEY or DEEPGRAM_API_KEY), so live calls cannot be transcribed.' });
           break;
         }
-        stt = new DeepgramStream();
+        stt = createStt();
         stt.on('final', (text) => session.addText(text));
         stt.on('interim', (text) => publish({ type: 'interim', id: session.id, text }));
         stt.on('error', (err) => publish({ type: 'warning', message: `Speech-to-text error: ${err.message}` }));

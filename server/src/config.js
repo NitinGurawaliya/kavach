@@ -22,7 +22,34 @@ export const config = {
     authToken: process.env.TWILIO_AUTH_TOKEN || '',
     from: process.env.TWILIO_FROM || '',
     channel: (process.env.ALERT_CHANNEL || 'whatsapp').toLowerCase(),
+    smsFrom: process.env.TWILIO_SMS_FROM || '',
   },
+
+  sttProvider: (process.env.STT_PROVIDER || 'sarvam').toLowerCase(),
+  llmProvider: (process.env.LLM_PROVIDER || 'vertex').toLowerCase(),
+
+  sarvam: {
+    apiKey: process.env.SARVAM_API_KEY || '',
+    url: process.env.SARVAM_URL || 'wss://api.sarvam.ai/speech-to-text-realtime/ws',
+    model: process.env.SARVAM_MODEL || 'saaras:v4',
+    language: process.env.SARVAM_LANGUAGE || 'hi-IN',
+    mode: process.env.SARVAM_MODE || 'codemix',
+    encoding: (process.env.SARVAM_ENCODING || 'linear16').toLowerCase(),
+    streamType: process.env.SARVAM_STREAM_TYPE || 'balanced',
+  },
+
+  vertex: {
+    apiKey: process.env.VERTEX_API_KEY || '',
+    project: process.env.VERTEX_PROJECT || '',
+    location: process.env.VERTEX_LOCATION || 'asia-south1',
+    model: process.env.VERTEX_MODEL || 'gemini-3.8-flash',
+    thinkingLevel: process.env.VERTEX_THINKING_LEVEL || 'LOW',
+    credentialsFile: process.env.GOOGLE_APPLICATION_CREDENTIALS || '',
+  },
+
+  dataDir: process.env.DATA_DIR || 'data',
+  kavachLineNumber: process.env.KAVACH_LINE_NUMBER || '',
+  pairWindowMs: Number(process.env.PAIR_WINDOW_MS || 30000),
 
   deepgram: {
     apiKey: process.env.DEEPGRAM_API_KEY || '',
@@ -50,10 +77,11 @@ export const config = {
 
 export const features = {
   get stt() {
-    return Boolean(config.deepgram.apiKey);
+    return config.sttProvider === 'deepgram' ? Boolean(config.deepgram.apiKey) : Boolean(config.sarvam.apiKey);
   },
   get llm() {
-    return Boolean(config.llm.apiKey);
+    if (config.llmProvider === 'anthropic') return Boolean(config.llm.apiKey);
+    return Boolean(config.vertex.apiKey || (config.vertex.project && config.vertex.credentialsFile));
   },
   get alerts() {
     return Boolean(config.twilio.accountSid && config.twilio.authToken && config.twilio.from);

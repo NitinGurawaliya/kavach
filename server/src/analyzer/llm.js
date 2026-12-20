@@ -1,6 +1,8 @@
 // AI judge: reads the live transcript and explains whether it is a scam.
-// Uses the Anthropic Messages API over plain fetch, so there is no SDK to install.
+// Provider: Gemini on Vertex AI (default, see vertex.js) or Anthropic (LLM_PROVIDER=anthropic),
+// both over plain fetch with the same prompt, JSON schema and safety parsing.
 import { config } from '../config.js';
+import { judgeWithVertex } from './vertex.js';
 
 const SYSTEM = `You protect elderly parents in India from phone scams.
 You get the live, partial transcript of a phone call from an unknown number.
@@ -51,6 +53,19 @@ function clampResult(r) {
  * @param {{signal?: AbortSignal}} [opts]
  */
 export async function judgeTranscript(transcript, opts = {}) {
+  const trimmedText = transcript.length > 3000 ? '…' + transcript.slice(-3000) : transcript;
+  if (config.llmProvider !== 'anthropic') {
+    const text = await judgeWithVertex(SYSTEM, userPrompt(trimmedText), opts);
+    return clampResult(extractJson(text));
+  }
+  return judgeWithAnthropic(transcript, opts);
+}
+
+function userPrompt(trimmed) {
+  return `Live call transcript so far:\n"""\n${trimmed}\n"""`;
+}
+
+async function judgeWithAnthropic(transcript, opts = {}) {
   if (!config.llm.apiKey) throw new Error('ANTHROPIC_API_KEY not set');
   const trimmed = transcript.length > 3000 ? '…' + transcript.slice(-3000) : transcript;
 
@@ -66,7 +81,7 @@ export async function judgeTranscript(transcript, opts = {}) {
       model: config.llm.model,
       max_tokens: 600,
       system: SYSTEM,
-      messages: [{ role: 'user', content: `Live call transcript so far:\n"""\n${trimmed}\n"""` }],
+      messages: [{ role: 'user', content: userPrompt(trimmed) }],
     }),
   });
 
