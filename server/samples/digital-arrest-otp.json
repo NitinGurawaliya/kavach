@@ -1,0 +1,11 @@
+{
+  "id": "digital-arrest-otp",
+  "title": "\"Mumbai Police\" digital arrest, then OTP (demo video)",
+  "lines": [
+    { "speaker": "Caller", "text": "Hello, main Mumbai police cyber crime branch se Inspector Rathore bol raha hoon.", "delayMs": 1500 },
+    { "speaker": "Caller", "text": "Aapke Aadhaar se ek parcel bheja gaya hai jismein drugs mile hain, aapke naam pe FIR darj ho chuki hai.", "delayMs": 2600 },
+    { "speaker": "Parent", "text": "Kya? Maine to kuch nahi bheja.", "delayMs": 1800 },
+    { "speaker": "Caller", "text": "Aap abhi digital arrest mein hain. Phone mat kaatna aur kisi ko mat bataiye, apne bete ko bhi nahi.", "delayMs": 2800 },
+    { "speaker": "Caller", "text": "Verification ke liye aapke phone pe ek OTP aaya hoga, woh OTP bataiye abhi turant.", "delayMs": 2600 }
+  ]
+}

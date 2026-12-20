@@ -7,11 +7,25 @@ import { config, features } from './config.js';
 import { addDashboard } from './hub.js';
 import { handleTwilioStream } from './twilio-media.js';
 import { listSamples, runDemo } from './demo.js';
+import { FamilyStore, publicFamily } from './store.js';
+import { CallRegistry } from './calls.js';
+import { addAppSocket, appConnected } from './devices.js';
+import { familyContext, sendToFamily, welcomeMessage } from './alerts.js';
+
+export const store = new FamilyStore(config.dataDir);
+export const registry = new CallRegistry(store);
+let sttFactory = null;
+/** Tests: replace speech-to-text for Twilio streams with a fake. */
+export function _setSttFactory(fn) {
+  sttFactory = fn;
+}
+const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
 const app = express();
+app.set('trust proxy', true); // correct https links behind Render / ngrok
 app.use(express.urlencoded({ extended: false }));
-app.use(express.json());
-app.use(express.static(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public')));
+app.use(express.json({ limit: '200kb' }));
+app.use(express.static(PUBLIC_DIR));
 
 function escapeXml(s) {
   return String(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]);
@@ -37,7 +51,11 @@ app.post('/voice', (req, res) => {
 app.get('/api/status', (_req, res) => {
   res.json({
     speechToText: features.stt,
+    sttProvider: config.sttProvider,
     aiJudge: features.llm,
+    llmProvider: config.llmProvider,
+    kavachLine: Boolean(config.kavachLineNumber),
+    families: store.families.length,
     alerts: features.alerts ? config.twilio.channel : 'dry-run',
     parent: config.family.parentName,
     family: config.family.contacts.map((c) => c.name),
@@ -53,14 +71,99 @@ app.post('/api/demo/:id', (req, res) => {
   res.json({ started: req.params.id, sendAlerts });
 });
 
+// ---------- Kavach app API ----------
+
+function baseUrl(req) {
+  return config.publicUrl || `${req.protocol}://${req.headers.host}`;
+}
+
+// Setup screen on the parent's phone registers the family.
+app.post('/api/families', async (req, res) => {
+  const b = req.body || {};
+  if (!b.parentPhone || !b.childWhatsapp) return res.status(400).json({ error: 'parentPhone and childWhatsapp are required' });
+  if (!b.consentAt) return res.status(400).json({ error: 'parent consent is required' });
+  const fam = store.register(b);
+  const dashboardUrl = `${baseUrl(req)}/f/${fam.familyId}?k=${fam.viewKey}`;
+  res.json({ familyId: fam.familyId, deviceToken: fam.deviceToken, kavachLineNumber: config.kavachLineNumber, viewKey: fam.viewKey, dashboardUrl });
+  const ctx = familyContext(fam);
+  sendToFamily(ctx, welcomeMessage(ctx, dashboardUrl), 'welcome')
+    .then((r) => console.log(`[family ${fam.familyId}] registered; welcome ${r.map((x) => (x.dryRun ? 'preview' : x.ok ? 'sent' : `failed: ${x.error}`)).join(', ')}`))
+    .catch((err) => console.error('welcome failed:', err.message));
+});
+
+function auth(req, res, next) {
+  const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || '');
+  const fam = m && store.byToken(m[1].trim());
+  if (!fam) return res.status(401).json({ error: 'bad device token' });
+  req.family = fam;
+  next();
+}
+
+app.post('/api/calls/start', auth, (req, res) => res.json(registry.start(req.family, req.body)));
+
+app.post('/api/calls/signal', auth, (req, res) => {
+  const snap = registry.signal(req.family, req.body);
+  if (!snap) return res.status(404).json({ error: 'no live call' });
+  res.json({ risk: snap.risk, level: snap.level, cut: Boolean(snap.cut) });
+});
+
+app.post('/api/calls/note', auth, (req, res) => {
+  const snap = registry.note(req.family, req.body);
+  if (!snap) return res.status(404).json({ error: 'unknown call' });
+  res.json({ ok: true });
+});
+
+app.post('/api/calls/end', auth, (req, res) => {
+  const snap = registry.end(req.family, req.body);
+  if (!snap) return res.status(404).json({ error: 'unknown call' });
+  res.json({ ok: true, risk: snap.risk, level: snap.level });
+});
+
+app.post('/api/debug/log', auth, (req, res) => {
+  const b = req.body || {};
+  const entries = Array.isArray(b.entries) ? b.entries.slice(0, 500) : [{ t: b.t, msg: b.msg }];
+  res.json({ stored: store.addDebug(req.family.familyId, entries) });
+});
+
+// ---------- Family dashboard ----------
+
+app.get('/f/:familyId', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'family.html')));
+
+app.get('/api/f/:familyId', (req, res) => {
+  const fam = store.byView(req.params.familyId, req.query.k);
+  if (!fam) return res.status(404).json({ error: 'not found' });
+  res.json({
+    family: publicFamily(fam),
+    appConnected: appConnected(fam.familyId),
+    calls: registry.forFamily(fam.familyId).sort((a, b) => b.startedAt - a.startedAt),
+    debug: store.getDebug(fam.familyId).slice(-300),
+  });
+});
+
+// The child sends any WhatsApp message to the sandbox to (re)open the 24 h window.
+app.post('/whatsapp/incoming', (_req, res) => {
+  res.type('text/xml').send(
+    `<?xml version="1.0" encoding="UTF-8"?><Response><Message>🛡️ Kavach is active. Alerts will arrive here.</Message></Response>`,
+  );
+});
+
 const server = http.createServer(app);
 const wss = new WebSocketServer({ noServer: true });
 
 server.on('upgrade', (req, socket, head) => {
-  const { pathname } = new URL(req.url, 'http://localhost');
-  if (pathname === '/media' || pathname === '/live') {
+  const url = new URL(req.url, 'http://localhost');
+  const { pathname } = url;
+  if (pathname === '/app') {
+    const fam = store.byToken(url.searchParams.get('token') || '');
+    if (!fam) {
+      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => addAppSocket(fam.familyId, ws));
+  } else if (pathname === '/media' || pathname === '/live') {
     wss.handleUpgrade(req, socket, head, (ws) => {
-      if (pathname === '/media') handleTwilioStream(ws);
+      if (pathname === '/media') handleTwilioStream(ws, registry, sttFactory ? { createStt: sttFactory } : {});
       else addDashboard(ws);
     });
   } else {
@@ -69,11 +172,13 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 server.listen(config.port, () => {
-  console.log(`Kavach listening on http://localhost:${config.port}`);
-  console.log(`  speech-to-text: ${features.stt ? 'on' : 'OFF (set DEEPGRAM_API_KEY)'}`);
-  console.log(`  AI judge:       ${features.llm ? 'on' : 'OFF (rules only; set ANTHROPIC_API_KEY)'}`);
+  console.log(`Kavach listening on http://localhost:${server.address().port}`);
+  console.log(`  speech-to-text: ${features.stt ? config.sttProvider : `OFF (set ${config.sttProvider === 'deepgram' ? 'DEEPGRAM_API_KEY' : 'SARVAM_API_KEY'})`}`);
+  console.log(`  AI judge:       ${features.llm ? config.llmProvider : 'OFF (rules only; set VERTEX_API_KEY or service account)'}`);
+  console.log(`  families:       ${store.families.length} registered (${store.file || 'memory'})`);
+  if (!config.kavachLineNumber) console.log('  KAVACH_LINE_NUMBER is not set: the app cannot merge calls.');
   console.log(`  alerts:         ${features.alerts ? config.twilio.channel : 'dry-run (set Twilio keys)'}`);
   if (config.publicUrl) console.log(`  Twilio voice webhook: ${config.publicUrl}/voice`);
 });
 
-export { app, server };
+export { app, server, config };

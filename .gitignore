@@ -6,3 +6,4 @@ local.properties
 build/
 .idea/
 service-account*.json
+data/

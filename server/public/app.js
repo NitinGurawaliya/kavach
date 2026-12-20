@@ -69,7 +69,13 @@ function renderDetail() {
       ? 'Red-flag rules only (AI judge off).'
       : `AI judge: ${c.aiRisk}% (${esc(c.aiVerdict)}). Rules: ${c.ruleScore}%.`;
 
-  $('detail').innerHTML = `
+  const cutHtml = c.cut
+    ? `<div class="status scam" style="margin-bottom:12px"><div><div class="big">🛑 Kavach cut this call</div><div class="type">${esc(c.cut.reason)}</div></div></div>`
+    : '';
+  const modeHtml = c.familyId
+    ? `<div class="ai-note">${c.mode === 'audio' ? 'Kavach line merged: listening to the call.' : 'Signals only (merge not done / failed): no audio.'}${c.test ? ' Test call: no alerts.' : ''}</div>`
+    : '';
+  $('detail').innerHTML = `${cutHtml}
     <div class="status ${c.level}" role="status" aria-live="polite">
       <div>
         <div class="big">${LEVEL_TEXT[c.level]}</div>
@@ -87,7 +93,7 @@ function renderDetail() {
       <div class="card">
         <h2>Why</h2>
         <ul class="flags">${flags}</ul>
-        <div class="ai-note">${aiNote}</div>
+        <div class="ai-note">${aiNote}</div>${modeHtml}
       </div>
     </div>`;
   const t = $('transcript');

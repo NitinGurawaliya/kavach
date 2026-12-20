@@ -1,0 +1,42 @@
+# Render blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: kavach
+    runtime: node
+    rootDir: server
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/status
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: DATA_DIR
+        value: /var/data
+      - key: PUBLIC_URL
+        sync: false
+      - key: KAVACH_LINE_NUMBER
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM
+        value: whatsapp:+14155238886
+      - key: ALERT_CHANNEL
+        value: whatsapp
+      - key: STT_PROVIDER
+        value: sarvam
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: LLM_PROVIDER
+        value: vertex
+      - key: VERTEX_API_KEY
+        sync: false
+      - key: VERTEX_MODEL
+        value: gemini-3.8-flash
+    # families.json lives here so registrations survive deploys (needs a paid plan).
+    disk:
+      name: kavach-data
+      mountPath: /var/data
+      sizeGB: 1

@@ -5,6 +5,7 @@ import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { scanRules, guessScamType } from './rules.js';
 import { judgeTranscript } from './llm.js';
+import { scoreSignals } from './signals.js';
 import { config, features } from '../config.js';
 
 const LEVELS = ['safe', 'caution', 'scam'];
@@ -16,6 +17,9 @@ export class CallSession extends EventEmitter {
    * @param {string} [opts.label] what to show in the dashboard
    * @param {(text: string) => Promise<object>} [opts.judge] AI judge, injectable for tests
    * @param {boolean} [opts.useLlm]
+   * @param {string} [opts.familyId] family this call belongs to (app-protected calls)
+   * @param {boolean} [opts.test] setup-screen test call: analysed, never alerts or cuts
+   * @param {string} [opts.otherNumber] the unknown caller's number, from the app
    */
   constructor(opts = {}) {
     super();
@@ -33,6 +37,15 @@ export class CallSession extends EventEmitter {
     this.risk = 0;
     this.level = 'safe';
     this.alerts = [];
+    this.familyId = opts.familyId || null;
+    this.test = Boolean(opts.test);
+    this.otherNumber = opts.otherNumber || '';
+    this.fromContact = false;
+    this.mode = opts.mode || 'audio'; // 'audio' (Kavach line merged) | 'signals-only'
+    this.signals = {};
+    this.signalResult = { add: 0, floor: 0, hits: [] };
+    this.cut = null;
+    this.events = []; // timeline: merges, signals, level changes, cuts
 
     this._llmInFlight = false;
     this._llmTimer = null;
@@ -55,15 +68,41 @@ export class CallSession extends EventEmitter {
     this._maybeAskAi();
   }
 
+  /** Merge the latest on-device signals from the app and rescore. */
+  applySignals(signals = {}) {
+    this.signals = { ...this.signals, ...signals };
+    const before = new Set(this.signalResult.hits.map((h) => h.id));
+    this.signalResult = scoreSignals(this.signals);
+    for (const h of this.signalResult.hits) if (!before.has(h.id)) this.logEvent('signal', h.why);
+    this._recompute();
+  }
+
+  logEvent(kind, text) {
+    this.events.push({ t: Date.now() - this.startedAt, kind, text });
+    if (this.events.length > 200) this.events.shift();
+  }
+
+  markCut(decision) {
+    this.cut = { at: Date.now() - this.startedAt, reason: decision.reason, evidence: decision.evidence };
+    this.logEvent('cut', decision.reason);
+    this.emit('update', this.snapshot());
+  }
+
   _recompute() {
     const aiRisk = this.ai ? this.ai.risk : 0;
-    const risk = Math.max(this.rules.score, aiRisk);
+    const sig = this.signalResult;
+    let risk = Math.max(this.rules.score, aiRisk);
+    if (risk > 0 || sig.add > 0) risk = Math.min(100, risk + sig.add);
+    risk = Math.max(risk, sig.floor);
     this.risk = Math.max(this.risk, risk); // never drops during a call
 
     const t = config.thresholds;
     const next = this.risk >= t.scam ? 'scam' : this.risk >= t.caution ? 'caution' : 'safe';
     const changed = LEVELS.indexOf(next) > LEVELS.indexOf(this.level);
-    if (changed) this.level = next;
+    if (changed) {
+      this.level = next;
+      this.logEvent('level', `${next} (${this.risk}%)`);
+    }
 
     this.emit('update', this.snapshot());
     if (changed) this.emit('level', this.level, this.snapshot());
@@ -126,9 +165,10 @@ export class CallSession extends EventEmitter {
   /** Everything the dashboard and alert messages need, in one plain object. */
   snapshot() {
     const ai = this.ai;
-    const redFlags = ai && ai.redFlags.length
+    const signalFlags = this.signalResult.hits.map((h) => ({ quote: '📱 ' + h.why, why: h.label, signal: true }));
+    const redFlags = (ai && ai.redFlags.length
       ? ai.redFlags
-      : this.rules.hits.map((h) => ({ quote: h.quote, why: h.label }));
+      : this.rules.hits.map((h) => ({ quote: h.quote, why: h.label }))).concat(signalFlags);
     return {
       id: this.id,
       source: this.source,
@@ -138,7 +178,7 @@ export class CallSession extends EventEmitter {
       lines: this.lines,
       risk: this.risk,
       level: this.level,
-      scamType: (ai && ai.scamType) || guessScamType(this.rules.hits),
+      scamType: (ai && ai.scamType) || guessScamType(this.rules.hits) || (this.signalResult.hits.some((h) => h.id.startsWith('remote')) ? 'Remote access / screen-share' : null),
       redFlags,
       ruleHits: this.rules.hits,
       ruleScore: this.rules.score,
@@ -149,6 +189,15 @@ export class CallSession extends EventEmitter {
       parentMessageEn: ai ? ai.parentMessageEn : '',
       familySummary: ai ? ai.familySummary : '',
       alerts: this.alerts,
+      familyId: this.familyId,
+      test: this.test,
+      otherNumber: this.otherNumber,
+      fromContact: this.fromContact,
+      mode: this.mode,
+      signals: this.signals,
+      signalHits: this.signalResult.hits,
+      cut: this.cut,
+      events: this.events,
     };
   }
 }

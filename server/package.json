@@ -8,7 +8,8 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "simulate": "node src/cli-simulate.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "simulate:full": "node src/cli-simulate-full.js"
   },
   "engines": {
     "node": ">=20"
