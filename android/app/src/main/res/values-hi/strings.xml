@@ -75,4 +75,8 @@
     <string name="cut_title">आपकी सुरक्षा के लिए कॉल काट दी गई</string>
     <string name="cut_call_child">%1$s को कॉल करें</string>
     <string name="ok">ठीक है</string>
+    <string name="advanced">एडवांस्ड</string>
+    <string name="perms_body">फ़ोन, संपर्क और सूचनाओं की अनुमति दें। फिर कवच के लिए Usage access चालू करें (इससे कवच देख पाता है कि कॉल के दौरान कोई बैंकिंग या स्क्रीन-शेयर ऐप खोला गया)।</string>
+    <string name="test_body">यह इस फ़ोन से कवच लाइन पर कॉल करेगा। डैशबोर्ड पर "Test call from %1$s" दिखना चाहिए। कुछ सेकंड बाद कॉल काट दें।</string>
+    <string name="pin_body">सेटिंग्स शील्ड को देर तक दबाने और इस PIN के पीछे हैं, ताकि गलती से कुछ न बदले।</string>
 </resources>

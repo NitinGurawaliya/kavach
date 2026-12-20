@@ -4,6 +4,8 @@
 
     <!-- Never request READ_SMS, RECEIVE_SMS, notification-listener or accessibility:
          Play Protect in India blocks sideloaded apps that do (PLAN.md §1). -->
+    <uses-feature android:name="android.hardware.telephony" android:required="true" />
+
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />

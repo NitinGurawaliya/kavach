@@ -102,6 +102,9 @@ class ProtectionController(
     }
 
     private fun placeKavachLineCall() {
+        if (context.checkSelfPermission(android.Manifest.permission.CALL_PHONE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            throw SecurityException("CALL_PHONE permission not granted")
+        }
         val tm = context.getSystemService(TelecomManager::class.java)
         val extras = Bundle()
         // Use the same SIM as the protected call, so the carrier can conference them.
@@ -134,8 +137,7 @@ class ProtectionController(
         // Hang up everything: the conference (if merged), the scam call and the Kavach line.
         call.parent?.disconnect()
         call.disconnect()
-        CallRepo.calls.filter { it !== call && CallRepo.kavachLine.isNotEmpty() && app.kavach.guard.core.PhoneNumbers.same(it.number(), CallRepo.kavachLine) }
-            .forEach { it.disconnect() }
+        hangUpKavachLine()
         val i = Intent(context, CutActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra(CutActivity.EXTRA_REASON_HI, m.reasonHi)
@@ -144,11 +146,24 @@ class ProtectionController(
         finish("cut by Kavach")
     }
 
+    private fun hangUpKavachLine() {
+        val line = prefs.kavachLine
+        if (line.isEmpty()) return
+        for (c in CallRepo.calls.toList()) {
+            if (c !== call && app.kavach.guard.core.PhoneNumbers.same(c.number(), line) && c.stateCompat() != Call.STATE_DISCONNECTED) {
+                DebugLog.log("protect: hanging up the Kavach line ${CallIds.of(c)}")
+                c.disconnect()
+            }
+        }
+    }
+
     fun finish(why: String) {
         if (finished) return
         finished = true
         DebugLog.log("protect: finished ($why)")
         merge.stop()
+        // Never leave the parent on a conference with only the (silent) Kavach line.
+        hangUpKavachLine()
         sampler?.stop()
         link?.close()
         val id = callId

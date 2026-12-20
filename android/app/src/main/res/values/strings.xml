@@ -38,14 +38,14 @@
     <string name="parent_name">Parent\'s name (e.g. Mummy)</string>
     <string name="parent_phone">Parent\'s phone number (this phone, +91…)</string>
     <string name="alert_language">Language for warnings</string>
-    <string name="hindi">हिंदी</string>
-    <string name="english">English</string>
+    <string name="hindi" translatable="false">हिंदी</string>
+    <string name="english" translatable="false">English</string>
     <string name="advanced">Advanced</string>
-    <string name="server_url">Server URL</string>
+    <string name="server_url" translatable="false">Server URL</string>
     <string name="consent_title">Parent\'s consent</string>
-    <string name="consent_agree">हाँ, मैं सहमत हूँ</string>
-    <string name="consent_no">नहीं</string>
-    <string name="consent_speak">🔊 सुनिए</string>
+    <string name="consent_agree" translatable="false">हाँ, मैं सहमत हूँ</string>
+    <string name="consent_no" translatable="false">नहीं</string>
+    <string name="consent_speak" translatable="false">🔊 सुनिए</string>
     <string name="consent_needed">Without consent Kavach will not protect calls.</string>
     <string name="role_title">Make Kavach the phone app</string>
     <string name="role_body">Kavach must be the default phone app to protect calls. Tap below and choose Kavach.</string>
@@ -81,16 +81,16 @@
     <string name="no_contacts">No contacts (or permission not given)</string>
     <string name="enter_pin">Enter PIN</string>
     <string name="wrong_pin">Wrong PIN</string>
-    <string name="settings">Settings</string>
-    <string name="debug_log">Debug log</string>
-    <string name="merge_test">Merge test</string>
-    <string name="merge_test_body">Enter any number, call it, answer on the other phone. Kavach then calls its line and tries to merge, showing each step below.</string>
-    <string name="number">Number</string>
-    <string name="auto_merge">Auto-merge the Kavach line</string>
-    <string name="redo_setup">Run setup again</string>
-    <string name="share_log">Share log</string>
-    <string name="clear">Clear</string>
-    <string name="open_dashboard">Open family dashboard</string>
+    <string name="settings" translatable="false">Settings</string>
+    <string name="debug_log" translatable="false">Debug log</string>
+    <string name="merge_test" translatable="false">Merge test</string>
+    <string name="merge_test_body" translatable="false">Enter any number, call it, answer on the other phone. Kavach then calls its line and tries to merge, showing each step below.</string>
+    <string name="number" translatable="false">Number</string>
+    <string name="auto_merge" translatable="false">Auto-merge the Kavach line</string>
+    <string name="redo_setup" translatable="false">Run setup again</string>
+    <string name="share_log" translatable="false">Share log</string>
+    <string name="clear" translatable="false">Clear</string>
+    <string name="open_dashboard" translatable="false">Open family dashboard</string>
 
     <string name="cut_title">Call cut for your safety</string>
     <string name="cut_call_child">Call %1$s</string>
