@@ -1,0 +1,11 @@
+[
+  { "event": "session.begin", "request_id": "req_1", "config": { "model": "saaras:v4", "language_code": "hi-IN", "encoding": "linear16", "sample_rate": 8000, "mode": "codemix", "turn_detection": "vad" } },
+  { "event": "vad.speech_start", "utterance_idx": 0, "confidence": "0.91" },
+  { "event": "transcript.partial", "utterance_idx": 0, "text": "आपके phone पर" },
+  { "event": "transcript.partial", "utterance_idx": 0, "text": "   " },
+  { "event": "vad.speech_end", "utterance_idx": 0, "confidence": "0.88" },
+  { "event": "transcript.final", "utterance_idx": 0, "text": "आपके phone पर जो OTP आया है वो बताइए" },
+  { "event": "error", "code": "chunk_too_large", "is_fatal": false, "message": "frame exceeds cap" },
+  { "event": "pong" },
+  { "event": "session.end", "request_id": "req_1", "total_duration_s": "12.4", "total_utterances": 1, "audio_duration_s": "11.9" }
+]

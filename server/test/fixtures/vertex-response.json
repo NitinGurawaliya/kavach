@@ -1,0 +1,16 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          { "text": "thinking about it", "thought": true },
+          { "text": "{\"risk\": 91, \"verdict\": \"scam\", \"scam_type\": \"Bank OTP / card fraud\", \"red_flags\": [{\"quote\": \"OTP aaya hai woh bata dijiye\", \"why\": \"Banks never ask for OTP\"}], \"parent_message_hi\": \"OTP किसी को मत बताइए, फ़ोन काट दीजिए।\", \"parent_message_en\": \"Never share the OTP. Hang up.\", \"family_summary\": \"Caller posing as bank asked for OTP.\"}" }
+        ]
+      },
+      "finishReason": "STOP"
+    }
+  ],
+  "usageMetadata": { "promptTokenCount": 600, "candidatesTokenCount": 120 },
+  "modelVersion": "gemini-3.8-flash"
+}
