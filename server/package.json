@@ -9,7 +9,10 @@
     "dev": "node --watch src/server.js",
     "simulate": "node src/cli-simulate.js",
     "test": "node --test test/*.test.js",
-    "simulate:full": "node src/cli-simulate-full.js"
+    "simulate:full": "node src/cli-simulate-full.js",
+    "cf:dev": "npx --yes wrangler@4.177.0 dev",
+    "cf:test": "node test/cloudflare.smoke.js",
+    "cf:deploy": "npx --yes wrangler@4.177.0 deploy"
   },
   "engines": {
     "node": ">=20"

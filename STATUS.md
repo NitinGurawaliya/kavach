@@ -8,6 +8,9 @@ also sent as `app-debug.apk`).
 Twilio signatures, one-time stream tokens, sign-up limits); 48/48 server tests green. See "Security" in
 `server/README.md`. Sign-up still does not verify phone ownership.
 
+The server also runs on Cloudflare's free plan (Durable Object + SQLite). `npm run cf:test` passes on the
+local Cloudflare runtime with a fake Sarvam server; not yet tried with real keys or a real call.
+
 ## What works (verified here)
 
 | Area | How it was verified |

@@ -5,6 +5,12 @@ import { isAdminKey } from './security.js';
 const clients = new Map(); // ws -> {admin: boolean}
 const sessions = new Map(); // id -> latest snapshot, so a dashboard opened mid-call catches up
 
+/** Start empty (Cloudflare can reuse loaded code for a fresh Durable Object). */
+export function resetHub() {
+  clients.clear();
+  sessions.clear();
+}
+
 const isDemo = (session) => session?.source === 'demo';
 
 function sendSnapshot(ws, admin) {

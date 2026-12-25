@@ -6,20 +6,31 @@ import path from 'node:path';
 import { CallSession } from './analyzer/session.js';
 import { guard } from './guardian.js';
 
-const SAMPLES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'samples');
+let samples = null;
+
+/** Cloudflare has no samples folder on disk, so it passes the sample calls in. */
+export function useSamples(list) {
+  samples = list;
+}
+
+function allSamples() {
+  if (!samples) {
+    const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'samples');
+    samples = readdirSync(dir)
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => JSON.parse(readFileSync(path.join(dir, f), 'utf8')));
+  }
+  return samples;
+}
 
 export function listSamples() {
-  return readdirSync(SAMPLES_DIR)
-    .filter((f) => f.endsWith('.json'))
-    .map((f) => {
-      const s = JSON.parse(readFileSync(path.join(SAMPLES_DIR, f), 'utf8'));
-      return { id: s.id, title: s.title };
-    });
+  return allSamples().map((s) => ({ id: s.id, title: s.title }));
 }
 
 export function loadSample(id) {
-  const safe = String(id).replace(/[^a-z0-9-]/gi, '');
-  return JSON.parse(readFileSync(path.join(SAMPLES_DIR, `${safe}.json`), 'utf8'));
+  const sample = allSamples().find((s) => s.id === id);
+  if (!sample) throw new Error(`no sample call "${id}"`);
+  return sample;
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

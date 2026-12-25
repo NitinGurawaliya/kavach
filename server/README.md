@@ -90,6 +90,23 @@ Without keys it runs on the rules and shows the WhatsApp messages as a preview.
 5. Build the app with `kavach.serverUrl=https://<PUBLIC_URL>` in `android/local.properties`
    (or type the URL under *Advanced* in setup), install it, run setup.
 
+### Or host it free on Cloudflare
+
+The same app also runs on Cloudflare's free plan: a Worker plus one Durable Object, with families in its
+built-in SQLite database. The free plan covers about 11 hours of live calls a day. Needs Node 22.19+.
+
+```bash
+npx wrangler login
+npm run cf:deploy                             # prints https://kavach.<you>.workers.dev
+npx wrangler secret put SARVAM_API_KEY        # asks for the value; repeat for each key:
+# VERTEX_API_KEY TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN KAVACH_LINE_NUMBER ADMIN_KEY
+```
+
+- Use that address in step 3 (Twilio webhook) and step 5 (app). `PUBLIC_URL` is not needed.
+- `VERTEX_API_KEY` only: service-account files do not work there.
+- Call history and transcripts stay in memory for 24 h after the last call, or until the next deploy.
+- `npm run cf:test` plays the whole flow on Cloudflare's runtime on your computer; `npm run cf:dev` runs it.
+
 ### App API (all but registration need `Authorization: Bearer <deviceToken>`)
 
 | Endpoint | What |
@@ -118,7 +135,9 @@ Notes:
 
 | File | What it does |
 |---|---|
-| `src/server.js` | Web server: Twilio webhook `/voice`, audio socket `/media`, dashboard socket `/live`, demo API |
+| `src/app.js` | All routes and sockets: Twilio webhook `/voice`, audio `/media`, dashboard `/live`, app and demo API |
+| `src/server.js` | Runs the app on Node |
+| `src/cloudflare/`, `wrangler.jsonc` | Runs the app on Cloudflare: Durable Object, SQLite storage, WebSocket adapter |
 | `src/twilio-media.js` | Receives call audio from Twilio, sends it to speech-to-text, plays beeps back |
 | `src/stt/sarvam.js`, `src/stt/deepgram.js` | Live speech-to-text (Sarvam default, Deepgram fallback) |
 | `src/analyzer/vertex.js` | Gemini on Vertex AI (express-mode key or service account) |
@@ -141,10 +160,10 @@ Notes:
 - **Main dashboard:** real calls show only at `/#key=ADMIN_KEY`; without the key it shows demo calls.
   Families use their own `/f/{familyId}?k=…` link.
 - **Twilio:** `/voice` and `/whatsapp/incoming` check Twilio's signature with `TWILIO_AUTH_TOKEN`, so
-  `PUBLIC_URL` must match the webhook URL exactly (a mismatch gives 403 and a log line with the expected
+  `PUBLIC_URL` (not used on Cloudflare) must match the webhook URL exactly (a mismatch gives 403 and a log line with the expected
   URL). `/media` needs the one-time token that a verified `/voice` hands out.
 - **Sign-up** is limited per IP, per alert number and in total (`SIGNUP_*`). The limits are in memory and
-  reset on restart.
+  reset on restart (on Cloudflare they are kept in SQLite).
 - **Not done:** sign-up does not verify that the person owns the phone numbers they enter.
 
 ---

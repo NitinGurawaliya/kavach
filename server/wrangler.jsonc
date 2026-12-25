@@ -1,0 +1,28 @@
+// Cloudflare setup. Docs: https://developers.cloudflare.com/workers/wrangler/configuration/
+{
+  "$schema": "https://unpkg.com/wrangler@4.177.0/config-schema.json",
+  "name": "kavach",
+  "main": "src/cloudflare/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "KAVACH", "class_name": "KavachServer" }] },
+  // SQLite-backed: the only kind on the free plan.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["KavachServer"] }],
+  "alias": {
+    "ws": "./src/cloudflare/websocket.js",
+    "dotenv/config": "./src/cloudflare/empty.js",
+    "iconv-lite": "./src/cloudflare/iconv.js",
+    "google-auth-library": "./src/cloudflare/empty.js"
+  },
+  // Not secret. Keys are secrets: npx wrangler secret put NAME (see README.md).
+  // PUBLIC_URL is not needed: the server uses the address each request came in on.
+  "vars": {
+    "TWILIO_FROM": "whatsapp:+14155238886",
+    "ALERT_CHANNEL": "whatsapp",
+    "STT_PROVIDER": "sarvam",
+    "LLM_PROVIDER": "vertex",
+    "VERTEX_MODEL": "gemini-3.8-flash"
+  },
+  "observability": { "enabled": true }
+}

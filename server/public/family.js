@@ -22,6 +22,8 @@ function callHtml(c) {
   </div>`;
 }
 
+let live = false;
+
 async function refresh() {
   const res = await fetch(`/api/f/${encodeURIComponent(familyId)}?k=${encodeURIComponent(key)}`);
   if (!res.ok) {
@@ -29,6 +31,7 @@ async function refresh() {
     return;
   }
   const d = await res.json();
+  live = d.appConnected || d.calls.some((c) => !c.endedAt);
   $('title').textContent = `Kavach — protecting ${d.family.parentName}`;
   $('sub').textContent = `Set up by ${d.family.childName}. Parent phone ${d.family.parentPhone}. Consent given ${d.family.consentAt ? new Date(d.family.consentAt).toLocaleString() : '—'}.`;
   $('chips').innerHTML = `<span class="chip ${d.appConnected ? 'on' : 'off'}">Phone ${d.appConnected ? 'connected (call in progress)' : 'idle'}</span>`;
@@ -39,5 +42,13 @@ async function refresh() {
   if (atBottom) log.scrollTop = log.scrollHeight;
 }
 
-refresh();
-setInterval(refresh, 2000);
+// Every 2 s during a call, every 10 s otherwise, and not at all in a hidden tab: a page left open
+// all day would otherwise use up much of the free hosting plan's daily requests.
+async function loop() {
+  if (!document.hidden) await refresh().catch(() => {});
+  setTimeout(loop, live ? 2000 : 10000);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refresh().catch(() => {});
+});
+loop();

@@ -1,0 +1,135 @@
+// npm run cf:test: runs the Cloudflare version locally (wrangler dev) and plays the whole flow
+// against it, with a fake Sarvam server. Not part of `npm test` because it downloads wrangler.
+import assert from 'node:assert/strict';
+import { spawn, execSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
+import WebSocket, { WebSocketServer } from 'ws';
+
+process.env.PUBLIC_URL = '';
+process.env.TWILIO_AUTH_TOKEN = 'test-auth-token';
+const { simulateFullFlow, openTwilioStream } = await import('../src/simulate-full.js');
+
+const probe = createServer().listen(0, '127.0.0.1');
+await once(probe, 'listening');
+const PORT = probe.address().port; // a free one
+probe.close();
+const base = `http://127.0.0.1:${PORT}`;
+const dir = mkdtempSync(path.join(tmpdir(), 'kavach-cf-'));
+
+// Fake Sarvam: records what the server sends; the test pushes transcripts.
+const stt = new WebSocketServer({ port: 0, host: '127.0.0.1' });
+await once(stt, 'listening');
+const heard = { audio: 0, key: null };
+const sttState = { current: null };
+stt.on('connection', (ws, req) => {
+  heard.key = req.headers['api-subscription-key'];
+  ws.on('message', (raw) => {
+    if (JSON.parse(raw).event === 'audio_input') heard.audio++;
+  });
+  sttState.current = { emit: (_kind, text) => ws.send(JSON.stringify({ event: 'transcript.final', text })) };
+});
+
+// An explicit env file, so a real .env is never read and nothing real is ever sent.
+const envFile = path.join(dir, 'test.env');
+writeFileSync(envFile, [
+  'TWILIO_AUTH_TOKEN=test-auth-token', 'TWILIO_ACCOUNT_SID=', 'ADMIN_KEY=test-admin-key', 'VERTEX_API_KEY=',
+  'KAVACH_LINE_NUMBER=+15550001111', 'SARVAM_API_KEY=fake-key', `SARVAM_URL=ws://127.0.0.1:${stt.address().port}/ws`,
+].join('\n'));
+
+let child;
+let output = '';
+async function start() {
+  child = spawn(`npx --yes wrangler@4.177.0 dev --ip 127.0.0.1 --port ${PORT} --persist-to "${dir}" --env-file "${envFile}"`, {
+    shell: true, detached: process.platform !== 'win32', env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
+  });
+  for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { output += d; });
+  for (let i = 0; i < 90 && child.exitCode === null; i++) {
+    if (await fetch(`${base}/api/status`).then((r) => r.ok, () => false)) return;
+    await wait(500);
+  }
+  throw new Error('wrangler dev did not start');
+}
+async function stop() {
+  if (!child || child.exitCode !== null) return;
+  const gone = once(child, 'exit');
+  if (process.platform === 'win32') execSync(`taskkill /pid ${child.pid} /T /F`, { stdio: 'ignore' });
+  else process.kill(-child.pid, 'SIGTERM');
+  await gone;
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const ok = (name) => console.log(`ok - ${name}`);
+
+try {
+  await start();
+  const status = await (await fetch(`${base}/api/status`)).json();
+  assert.deepEqual([status.speechToText, status.kavachLine, status.alerts], [true, true, 'dry-run']);
+  ok('settings reach the server');
+
+  assert.match(await (await fetch(`${base}/`)).text(), /Kavach/);
+  assert.match(await (await fetch(`${base}/f/abc?k=1`)).text(), /family\.js/);
+  assert.equal((await (await fetch(`${base}/api/samples`)).json()).length, 5);
+  ok('pages and samples load');
+
+  assert.equal((await fetch(`${base}/voice`, { method: 'POST' })).status, 403);
+  const bad = new WebSocket(`${base.replace('http', 'ws')}/app?token=bad`);
+  const [err] = await once(bad, 'error');
+  assert.match(err.message, /401/);
+  const forged = new WebSocket(`${base.replace('http', 'ws')}/media`);
+  await once(forged, 'open');
+  forged.send(JSON.stringify({ event: 'start', start: { callSid: 'x', customParameters: { token: 'x' } } }));
+  assert.equal((await once(forged, 'close'))[0], 1008);
+  ok('unsigned calls, bad tokens and forged streams are refused');
+
+  const live = new WebSocket(`${base.replace('http', 'ws')}/live`);
+  const seen = [];
+  live.on('message', (raw) => seen.push(JSON.parse(raw)));
+  await once(live, 'open');
+  const out = await simulateFullFlow({ base, sttState, sample: 'digital-arrest-otp', lineDelayMs: 150 });
+  assert.ok(out.cut, 'app received the cut');
+  assert.ok(out.reg.dashboardUrl.startsWith(`${base}/f/`));
+  assert.equal(out.call.mode, 'audio');
+  assert.ok(out.call.lines.length >= 4);
+  assert.ok(out.call.alerts.length && out.call.alerts.every((a) => a.dryRun));
+  assert.equal(heard.key, 'fake-key');
+  ok('full flow: sign-up, signed call, Sarvam connection, scam, cut, alerts');
+  assert.ok(seen.every((m) => m.type === 'snapshot' && !m.sessions.length));
+  live.send(JSON.stringify({ type: 'auth', key: 'test-admin-key' }));
+  await wait(200);
+  assert.ok(seen.at(-1).admin && seen.at(-1).sessions.length);
+  live.close();
+  ok('live feed is private without the admin key');
+
+  const tw = await openTwilioStream(base, { from: '+919800000000' });
+  heard.audio = 0;
+  for (let i = 0; i < 50; i++) tw.send(JSON.stringify({ event: 'media', media: { payload: Buffer.alloc(160, 0xff).toString('base64') } }));
+  await wait(500);
+  assert.ok(heard.audio >= 3, `audio chunks: ${heard.audio}`);
+  tw.close();
+  ok('call audio is forwarded to speech-to-text');
+
+  const signUp = () => fetch(`${base}/api/families`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ parentPhone: '+919800000055', childWhatsapp: '+919811111155', consentAt: 'now' }),
+  }).then((r) => r.status);
+  assert.deepEqual([await signUp(), await signUp(), await signUp()], [200, 200, 200]);
+
+  await stop();
+  await start();
+  const view = await (await fetch(`${base}/api/f/${out.reg.familyId}?k=${out.reg.viewKey}`)).json();
+  assert.equal(view.family?.parentName, 'Mummy');
+  assert.equal(await signUp(), 429);
+  assert.deepEqual(view.calls, []);
+  ok('after a restart: families and sign-up limits are kept, transcripts are gone');
+} catch (err) {
+  console.error(output.slice(-4000));
+  console.error('FAILED:', err);
+  process.exitCode = 1;
+} finally {
+  await stop();
+  stt.close();
+  for (const c of stt.clients) c.terminate();
+}

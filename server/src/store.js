@@ -49,7 +49,7 @@ export class FamilyStore {
       createdAt: new Date().toISOString(),
     };
     this.families.push(fam);
-    this.save();
+    this.save(fam);
     return fam;
   }
 

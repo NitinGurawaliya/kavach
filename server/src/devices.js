@@ -2,6 +2,11 @@
 // Server -> app messages: {type:'risk', level, risk, reasonHi, reasonEn} and {type:'cut', reasonHi, reasonEn}.
 const sockets = new Map(); // familyId -> Set<WebSocket>
 
+/** Start empty (Cloudflare can reuse loaded code for a fresh Durable Object). */
+export function resetDevices() {
+  sockets.clear();
+}
+
 export function addAppSocket(familyId, ws) {
   if (!sockets.has(familyId)) sockets.set(familyId, new Set());
   sockets.get(familyId).add(ws);
