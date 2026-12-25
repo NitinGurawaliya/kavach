@@ -11,6 +11,8 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.telecom.Call
 import android.telecom.VideoProfile
 import app.kavach.guard.R
@@ -54,8 +56,13 @@ object Notifications {
     private fun action(context: Context, act: String, code: Int): PendingIntent =
         PendingIntent.getBroadcast(context, code, Intent(context, CallActionReceiver::class.java).setAction(act), PendingIntent.FLAG_IMMUTABLE)
 
-    /** @param silent the parent pressed a volume key: keep the notification, stop the ringing */
-    fun showIncoming(context: Context, call: Call, silent: Boolean = false) {
+    /**
+     * @param silent the parent pressed a volume key: keep the notification, stop the ringing
+     * @param plain without Android's call style. Android 15 can throw a call-style notification away
+     *   without telling the app ("Cannot fix notification" in its log), and then the phone never rings.
+     *   So this checks shortly after, and sends the plain one if it is missing.
+     */
+    fun showIncoming(context: Context, call: Call, silent: Boolean = false, plain: Boolean = Build.VERSION.SDK_INT < 31) {
         createChannels(context)
         val number = call.number()
         val who = CallRepo.nameLookup(number) ?: number.ifEmpty { context.getString(R.string.unknown_number) }
@@ -69,7 +76,7 @@ object Notifications {
             .setOngoing(true)
             .setFullScreenIntent(inCallIntent(context, 1), true)
             .setContentIntent(inCallIntent(context, 2))
-        if (Build.VERSION.SDK_INT >= 31) {
+        if (!plain) {
             b.setStyle(Notification.CallStyle.forIncomingCall(Person.Builder().setName(who).setImportant(true).build(), reject, answer))
         } else {
             b.addAction(Notification.Action.Builder(null, context.getString(R.string.answer), answer).build())
@@ -80,7 +87,14 @@ object Notifications {
         try {
             val nm = context.getSystemService(NotificationManager::class.java)
             nm.notify(INCOMING_ID, n)
-            DebugLog.log("incoming notification: sent, allowed=${nm.areNotificationsEnabled()} importance=${nm.getNotificationChannel(CH_INCOMING)?.importance} silent=$silent")
+            DebugLog.log("incoming notification: sent, allowed=${nm.areNotificationsEnabled()} plain=$plain silent=$silent")
+            if (!plain) Handler(Looper.getMainLooper()).postDelayed({
+                val ringing = call in CallRepo.calls && call.stateCompat() == Call.STATE_RINGING
+                if (ringing && nm.activeNotifications.none { it.id == INCOMING_ID }) {
+                    DebugLog.log("incoming notification: Android dropped it")
+                    showIncoming(context, call, silenced, plain = true)
+                }
+            }, 400)
         } catch (e: RuntimeException) {
             DebugLog.log("incoming notification: ${e.javaClass.simpleName} ${e.message}")
         }

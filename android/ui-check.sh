@@ -68,11 +68,11 @@ adb shell am start -a android.intent.action.DIAL -d tel:9812345678 $PKG; shot 08
 adb shell am force-stop $PKG; start; sleep 2; tap "More options"; shot 09-menu 1; tap Settings; shot 10-settings
 
 adb shell input keyevent BACK; sleep 1; adb shell input keyevent HOME; sleep 1
-adb emu gsm call 7000098765; shot 11-incoming-heads-up 1; shot 11-incoming-heads-up-later 2
+adb emu gsm call 7000098765; shot 11-incoming-heads-up 4
 # The phone must ring: Android has to hold the incoming-call notification (id 41).
 adb shell dumpsys notification --noredact | grep "NotificationRecord(" | grep "pkg=$PKG" | cut -c1-160 > shots/notification.txt
 adb logcat -b events -d | grep -E "notification_|am_kill|am_proc_start" | grep "$PKG" | cut -c1-240 >> shots/notification.txt
-grep -q "id=41 " shots/notification.txt || echo "NO RINGING NOTIFICATION" | tee -a shots/problems.txt
+grep -q "id=41 " shots/notification.txt || { echo "NO RINGING NOTIFICATION" | tee -a shots/problems.txt; NO_RING=1; }
 adb shell am start -n $PKG/.MainActivity; sleep 1; tap "Return to call"; shot 12-incoming
 tap Answer; shot 13-talking 3
 tap Hold; shot 14-hold; tap Hold; sleep 1
@@ -87,4 +87,4 @@ adb shell am force-stop $PKG; adb shell "run-as $PKG sed -i 's/>en</>hi</' share
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.ui.GalleryActivity -e state scam; shot 33-hindi-scam 3
 adb logcat -d -s Kavach:I AndroidRuntime:E > shots/log.txt
 grep -A25 "FATAL EXCEPTION" shots/log.txt && exit 1
-exit 0
+[ -z "$NO_RING" ]

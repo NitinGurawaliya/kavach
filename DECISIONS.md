@@ -29,6 +29,8 @@ One line each: decision — why. Doc URLs used are listed at the end.
 - History hides Kavach's line, and overlapping entries for one caller, which joining creates. "Scam call stopped" labels
   come from results kept on the phone.
 - Hold, Add call and Merge are off while Kavach is joining, because joining uses the same Android calls.
+- The incoming-call notification uses Android's call style, but Android 15 sometimes drops it silently (seen on the
+  emulator; the phone would not ring). The app checks after 0.4 s and sends a plain one instead. `ui-check.sh` tests this.
 - Icons are Google's Material Symbols (Apache 2.0), copied in as drawables. The app colour is now teal; orange read as a warning.
 - The dashboard is React + Mantine in `dashboard/`. Its build is committed in `server/public`, so the server and the
   Cloudflare deploy need no build step. Run `npm run build` in `dashboard/` after changing it.
