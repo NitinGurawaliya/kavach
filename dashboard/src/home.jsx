@@ -94,7 +94,7 @@ function Home() {
                 <Text size="sm" c="dimmed" mb="md">Watch Kavach judge a call as it happens.</Text>
                 <Stack gap="xs">
                   {samples.map((s) => (
-                    <Button key={s.id} variant="light" justify="flex-start" h="auto" py={9} loading={busy === s.id} leftSection={<IconPlayerPlayFilled size={14} />} onClick={() => play(s.id)} styles={{ label: { whiteSpace: 'normal', textAlign: 'left' } }}>{s.title}</Button>
+                    <Button key={s.id} variant="light" justify="flex-start" h="auto" py={9} loading={busy === s.id} leftSection={<IconPlayerPlayFilled size={14} />} onClick={() => play(s.id)} styles={{ label: { whiteSpace: 'normal', textAlign: 'left', lineHeight: 1.4, overflow: 'visible' } }}>{s.title}</Button>
                   ))}
                 </Stack>
                 {adminKey && !badKey && <Checkbox mt="md" label="Really send the WhatsApp alerts" checked={realAlerts} onChange={(e) => setRealAlerts(e.currentTarget.checked)} />}

@@ -67,7 +67,7 @@ adb shell input keyevent BACK; tap Keypad; sleep 1; tap 2; tap 7; tap 4; shot 07
 adb shell am start -a android.intent.action.DIAL -d tel:9812345678 $PKG; shot 08-keypad-number
 adb shell am force-stop $PKG; start; sleep 2; tap "More options"; shot 09-menu 1; tap Settings; shot 10-settings
 
-adb shell input keyevent HOME
+adb shell input keyevent BACK; sleep 1; adb shell input keyevent HOME; sleep 1
 adb emu gsm call 7000098765; shot 11-incoming-heads-up 1; shot 11-incoming-heads-up-later 2
 adb shell dumpsys notification --noredact | grep -A40 "pkg=$PKG" | head -120 > shots/notification.txt
 adb shell settings get global heads_up_notifications_enabled >> shots/notification.txt
