@@ -52,17 +52,17 @@ export function requireTwilio(req, res, next) {
 // "start" message. (Twilio does not support query strings on <Stream url>.)
 
 const STREAM_TOKEN_MS = 60_000;
-const streamTokens = new Map(); // token -> {from, callSid, expires}
+const streamTokens = new Map(); // token -> {from, callSid, callId, expires}
 
-export function issueStreamToken({ from = '', callSid = '' }) {
+export function issueStreamToken({ from = '', callSid = '', callId = '' }) {
   const now = Date.now();
   for (const [t, v] of streamTokens) if (v.expires < now) streamTokens.delete(t);
   const token = randomBytes(24).toString('hex');
-  streamTokens.set(token, { from, callSid, expires: now + STREAM_TOKEN_MS });
+  streamTokens.set(token, { from, callSid, callId, expires: now + STREAM_TOKEN_MS });
   return token;
 }
 
-/** @returns {{from:string, callSid:string}|null} the verified call, once */
+/** @returns {{from:string, callSid:string, callId:string}|null} the verified call, once */
 export function redeemStreamToken(token, callSid) {
   const v = streamTokens.get(String(token || ''));
   if (!v || v.expires < Date.now() || v.callSid !== String(callSid || '')) return null;

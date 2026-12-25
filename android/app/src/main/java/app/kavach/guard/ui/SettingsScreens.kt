@@ -60,6 +60,11 @@ fun SettingsScreen(onClose: () -> Unit, onRedoSetup: () -> Unit) {
                 Text(stringResource(R.string.auto_merge), Modifier.weight(1f))
                 Switch(auto, { auto = it; prefs.autoMerge = it; DebugLog.log("settings: auto-merge $it") })
             }
+            var dialOut by remember { mutableStateOf(prefs.dialOut) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.dial_out), Modifier.weight(1f))
+                Switch(dialOut, { dialOut = it; prefs.dialOut = it; DebugLog.log("settings: dial out $it") })
+            }
             if (prefs.dashboardUrl.isNotEmpty()) SecondaryButton(stringResource(R.string.open_dashboard), {
                 ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(prefs.dashboardUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             })

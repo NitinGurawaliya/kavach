@@ -25,6 +25,8 @@ class Prefs(context: Context) {
     var setupDone by bool("setupDone", false)
     /** Master switch for auto-merge (signals keep working when off). */
     var autoMerge by bool("autoMerge", true)
+    /** Dial the Kavach line from this phone (needs ISD) instead of Kavach calling this phone. */
+    var dialOut by bool("dialOut", false)
 
     val registered get() = deviceToken.isNotEmpty() && familyId.isNotEmpty()
     val protectionReady get() = setupDone && consentAt.isNotEmpty() && registered

@@ -41,10 +41,19 @@ export const config = {
     totalPerHour: Number(process.env.SIGNUP_TOTAL_PER_HOUR || 60),
   },
 
+  // Kavach calls the parent's phone to join a protected call. Twilio charges per minute, so it is limited.
+  join: {
+    maxSeconds: Number(process.env.JOIN_MAX_SECONDS || 180),
+    perNumberDay: Number(process.env.JOIN_PER_NUMBER_DAY || 20),
+    totalPerDay: Number(process.env.JOIN_TOTAL_PER_DAY || 50),
+    prefixes: (process.env.JOIN_PREFIXES || '+91').split(',').map((s) => s.trim()).filter(Boolean),
+  },
+
   twilio: {
     accountSid: process.env.TWILIO_ACCOUNT_SID || '',
     authToken: process.env.TWILIO_AUTH_TOKEN || '',
     from: process.env.TWILIO_FROM || '',
+    apiUrl: process.env.TWILIO_API_URL || 'https://api.twilio.com', // changed in tests only
     channel: (process.env.ALERT_CHANNEL || 'whatsapp').toLowerCase(),
     smsFrom: process.env.TWILIO_SMS_FROM || '',
   },

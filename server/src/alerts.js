@@ -104,7 +104,7 @@ async function twilioSend(to, body, channel) {
     nextSandboxSlot = Math.max(Date.now(), nextSandboxSlot) + 3100;
     if (wait > 0) await sleep(wait);
   }
-  const url = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`;
+  const url = `${config.twilio.apiUrl}/2010-04-01/Accounts/${accountSid}/Messages.json`;
   const res = await fetch(url, {
     method: 'POST',
     headers: {

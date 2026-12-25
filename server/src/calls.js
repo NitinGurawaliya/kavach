@@ -3,6 +3,7 @@
 // Flow: the app POSTs /api/calls/start when the parent answers an unknown caller. That
 // creates the CallSession straight away (so device signals count even if the merge fails).
 // When the merged Kavach line reaches Twilio, the stream is paired to a family:
+//   0. if Kavach called the parent's phone (join), the call it was made for,
 //   1. by From == a family's parent phone (normalised),
 //   2. else with a /api/calls/start within PAIR_WINDOW_MS that has no Twilio leg yet, but only
 //      if a single family has one: guessing could show a call to the wrong family,
@@ -12,6 +13,7 @@ import { guard } from './guardian.js';
 import { familyContext } from './alerts.js';
 import { normalizePhone } from './phone.js';
 import { config } from './config.js';
+import { sendToApp } from './devices.js';
 
 export class CallRegistry {
   /** @param {import('./store.js').FamilyStore} store */
@@ -81,6 +83,17 @@ export class CallRegistry {
     return rec.session.snapshot();
   }
 
+  /** The family's call, if it is still going on. */
+  live(family, callId) {
+    const rec = this._own(family, callId);
+    return rec && !rec.appEnded && !rec.session.endedAt ? rec : null;
+  }
+
+  isLive(callId) {
+    const rec = this.calls.get(String(callId || ''));
+    return Boolean(rec && !rec.appEnded && !rec.session.endedAt);
+  }
+
   _latestLive(familyId) {
     let best = null;
     for (const rec of this.calls.values()) {
@@ -105,10 +118,11 @@ export class CallRegistry {
 
   /**
    * Twilio stream started. Returns the session to feed transcripts into.
-   * @param {{from?:string, callSid?:string}} p
-   * @returns {{session: CallSession, pairedBy: 'from'|'recent'|'none', rec: object|null}}
+   * @param {{from?:string, callId?:string}} p callId: set when Kavach made this call itself
+   * @returns {{session: CallSession, pairedBy: 'join'|'from'|'recent'|'none', rec: object|null}}
    */
-  pairTwilio({ from = '' } = {}) {
+  pairTwilio({ from = '', callId = '' } = {}) {
+    if (this.isLive(callId)) return this._attach(this.calls.get(callId), 'join');
     // Sign-up does not prove who owns a number, so a later sign-up with the same number must not
     // take over its calls: the oldest one wins, unless only a newer one (the phone was set up
     // again) has just reported a call.
@@ -137,8 +151,10 @@ export class CallRegistry {
   _attach(rec, how) {
     rec.twilio = true;
     rec.session.mode = 'audio';
-    rec.session.logEvent('twilio', `Kavach line merged (paired by ${how === 'from' ? 'parent phone' : 'recent call start'})`);
+    rec.session.logEvent('twilio', `Kavach line merged (paired by ${{ join: 'Kavach calling the phone', from: 'parent phone', recent: 'recent call start' }[how]})`);
     rec.session.emit('update', rec.session.snapshot());
+    // The phone shows "listening" only once the server really gets the audio.
+    sendToApp(rec.family.familyId, { type: 'joined', callId: rec.session.id });
     return { session: rec.session, pairedBy: how, rec };
   }
 

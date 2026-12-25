@@ -3,6 +3,7 @@ package app.kavach.guard.telecom
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
+import android.telecom.VideoProfile
 import android.telephony.TelephonyManager
 import app.kavach.guard.core.PhoneNumbers
 import app.kavach.guard.core.Protection
@@ -59,16 +60,34 @@ class KavachInCallService : InCallService() {
         DebugLog.log("call added ${h.describe()} conference=${call.isConferenceCall()}")
         CallRepo.refresh()
 
-        try {
-            handleProtection(call)
+        val handled = try {
+            handleKavachCall(call) || run { handleProtection(call); false }
         } catch (e: Exception) {
             // Protection must never break the phone call itself.
             DebugLog.log("protect: error ${e.javaClass.simpleName} ${e.message}")
+            false
         }
 
-        if (call.stateCompat() == Call.STATE_RINGING) Notifications.showIncoming(this, call)
+        if (handled) Unit // the parent never sees Kavach's own call ring
+        else if (call.stateCompat() == Call.STATE_RINGING) Notifications.showIncoming(this, call)
         else Notifications.openInCall(this)
         CallService.start(this)
+    }
+
+    /** Kavach calling this phone to listen: answer it for the call that is waiting, else refuse it. */
+    private fun handleKavachCall(call: Call): Boolean {
+        val line = Prefs(this).kavachLine
+        if (!call.isIncoming() || line.isEmpty() || !PhoneNumbers.sameLine(call.number(), line)) return false
+        val waiting = controllers.values.firstOrNull { it.awaitingKavachCall }
+        if (waiting == null) {
+            DebugLog.log("protect: the Kavach line called but no protected call is waiting: refused")
+            call.reject(false, null)
+            return true
+        }
+        waiting.onKavachCallAdded(call)
+        DebugLog.log("protect: answering the Kavach line")
+        call.answer(VideoProfile.STATE_AUDIO_ONLY)
+        return true
     }
 
     private fun handleProtection(call: Call) {
@@ -100,6 +119,10 @@ class KavachInCallService : InCallService() {
             kavachLine = prefs.kavachLine,
             setupDone = prefs.protectionReady,
         )
+        if (call.isIncoming() && controllers.values.any { it.awaitingKavachCall }) {
+            // Would explain a missing merge: the carrier changed the Kavach line's caller ID.
+            DebugLog.log("protect: another call (*${number.takeLast(4)}) rang while waiting for the Kavach line")
+        }
         DebugLog.log("protect: decision ${decision.name} (${decision.reason})")
         if (decision == Protection.Decision.PROTECT) {
             controllers[call] = ProtectionController(this, call).also { it.onProtectedCallChanged() }

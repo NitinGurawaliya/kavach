@@ -114,18 +114,22 @@ npx wrangler secret put SARVAM_API_KEY        # asks for the value; repeat for e
 |---|---|
 | `POST /api/families` | setup: child/parent names and numbers, language, consentAt → `{familyId, deviceToken, kavachLineNumber, viewKey, dashboardUrl}`; WhatsApps the child a welcome |
 | `POST /api/calls/start` | parent answered an unknown number `{otherNumber, test?}` → `{callId}` |
+| `POST /api/calls/join` | `{callId}` → Kavach calls the parent's phone; the app answers and merges it. 3-minute limit |
 | `POST /api/calls/signal` | `{callId, signals:{call_duration_min, banking_app_foreground, remote_app_foreground, remote_app_installed_during_call, foreground_app}}` |
 | `POST /api/calls/note` | merge result `{callId, event:'merged'|'merge_failed', detail}` |
 | `POST /api/calls/end` | `{callId}` |
 | `POST /api/debug/log` | `{entries:[{t, msg}]}` from the phone's debug log |
-| `wss /app?token=…` | server → app: `{"type":"risk",…}` and `{"type":"cut",…}` |
+| `wss /app?token=…` | server → app: `{"type":"risk",…}` `{"type":"cut",…}` and `{"type":"joined"}` (audio is arriving) |
 | `GET /f/{familyId}?k={viewKey}` | the family's dashboard (calls, signals, cuts, phone debug log) |
 
-**Pairing** a Twilio call to a family: by `From` = the family's parent phone; else the most recent
+**Pairing** a Twilio call to a family: a call Kavach made itself belongs to the call it was made for; else by `From` = the family's parent phone; else the most recent
 `/api/calls/start` (any family) in the last 30 s with no Twilio leg; else it's shown as "Unpaired call".
 
 Notes:
 - Twilio trial accounts play a short notice at the start of each call; upgrading removes it.
+- By default Kavach calls the parent's phone, so the parent pays nothing; you pay Twilio about $0.054 a minute
+  for an Indian mobile. Twilio must allow calls to India (Voice → Settings → Geo permissions), and a trial
+  account only calls verified numbers. Limits: `JOIN_*` in `.env.example`.
 - Dialling a US Twilio number from India costs ISD rates. For an Indian product, move the
   number to an Indian telephony provider that offers live audio streaming (e.g. Exotel or Plivo);
   only `src/twilio-media.js` changes.
@@ -140,6 +144,7 @@ Notes:
 | `src/server.js` | Runs the app on Node |
 | `src/cloudflare/`, `wrangler.jsonc` | Runs the app on Cloudflare: Durable Object, SQLite storage, WebSocket adapter |
 | `src/twilio-media.js` | Receives call audio from Twilio, sends it to speech-to-text, plays beeps back |
+| `src/join.js` | Calls the parent's phone during a protected call, and hangs up |
 | `src/stt/sarvam.js`, `src/stt/deepgram.js` | Live speech-to-text (Sarvam default, Deepgram fallback) |
 | `src/analyzer/vertex.js` | Gemini on Vertex AI (express-mode key or service account) |
 | `src/analyzer/signals.js`, `src/analyzer/autocut.js` | Device-signal scoring, the near-certain auto-cut rule |
@@ -165,6 +170,8 @@ Notes:
   URL). `/media` needs the one-time token that a verified `/voice` hands out.
 - **Sign-up** is limited per IP, per alert number and in total (`SIGNUP_*`). The limits are in memory and
   reset on restart (on Cloudflare they are kept in SQLite).
+- **Calls Kavach makes** go only to the family's own number, in `JOIN_PREFIXES` countries, once per protected
+  call, with daily limits.
 - **Not done:** sign-up does not verify that the person owns the phone numbers they enter.
 
 ---

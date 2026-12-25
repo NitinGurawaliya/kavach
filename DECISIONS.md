@@ -17,6 +17,12 @@ One line each: decision — why. Doc URLs used are listed at the end.
 - Vertex default location `asia-south1` (Mumbai) — the model is listed there; `VERTEX_LOCATION=global` also works.
 - Public endpoints fail closed: no `ADMIN_KEY` means the main dashboard shows demos only, and no `TWILIO_AUTH_TOKEN` means `/voice` returns 403. The `/media` token goes in a `<Parameter>` because Twilio does not support query strings on `<Stream url>`.
 - When several families share a parent number, the oldest sign-up gets the call unless only a newer one has just reported it. When the caller ID matches no family and several families have a call waiting, the stream stays unpaired. Both avoid showing a call to the wrong family.
+- Kavach now calls the parent's phone to join a protected call (owner's request), so the parent needs no ISD or
+  balance. The app answers that call by its caller ID and merges it; dialling out is still a switch in settings.
+  Twilio ends each such call after 3 minutes (`JOIN_MAX_SECONDS`), after which only on-device signals continue: a
+  scam that starts later is missed. Daily limits (20 per number, 50 in total) and +91 only, because sign-up does
+  not verify numbers. Twilio trial accounts want a key press first, so the app presses 1 until audio arrives.
+  Needs call waiting, and the carrier must pass Kavach's caller ID and allow conferences: untested on a real phone.
 - Setup was cut to three screens at the owner's request (replaces PLAN.md 4.3): allow, then SIM + child's number,
   then done. Names, PIN, test call and the separate spoken consent screen are gone; consent is now the button that
   turns protection on, with the text above it. The parent's number is read from the SIM and asked for only when the

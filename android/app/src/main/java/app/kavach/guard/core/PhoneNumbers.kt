@@ -26,6 +26,9 @@ object PhoneNumbers {
         val x = normalize(a)
         return x.isNotEmpty() && x == normalize(b)
     }
+
+    /** Like [same], but also when the carrier shows a foreign caller without its country code. */
+    fun sameLine(a: String?, line: String?): Boolean = same(a, line) || (tail(line).length == 10 && tail(a) == tail(line))
 }
 
 /** Which calls Kavach protects: only incoming calls from numbers that aren't saved contacts. */

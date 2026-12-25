@@ -9,13 +9,14 @@ import { publicFamily } from './store.js';
 import { CallRegistry } from './calls.js';
 import { addAppSocket, appConnected } from './devices.js';
 import { familyContext, sendToFamily, welcomeMessage } from './alerts.js';
+import { callParent, hangUp, joinAllowedTo, joinConfigured } from './join.js';
 import { normalizePhone } from './phone.js';
 import { RateLimiter, isAdminRequest, issueStreamToken, requireTwilio } from './security.js';
 
 const HOUR = 3_600_000;
 
 /**
- * Sign-up limits. The IP can be spoofed behind some proxies; the other two do not depend on it.
+ * Sign-up and call limits. The IP can be spoofed behind some proxies; the other two do not depend on it.
  * @param {(name:string, max:number, windowMs:number) => {allowed(key:string):boolean, add(key:string):void}} [make]
  */
 export function signupLimits(make = (_name, max, windowMs) => new RateLimiter(max, windowMs)) {
@@ -23,6 +24,8 @@ export function signupLimits(make = (_name, max, windowMs) => new RateLimiter(ma
     ip: make('ip', config.signup.perIpHour, HOUR),
     number: make('number', config.signup.perNumberDay, 24 * HOUR),
     total: make('total', config.signup.totalPerHour, HOUR),
+    joinNumber: make('joinNumber', config.join.perNumberDay, 24 * HOUR),
+    joinTotal: make('joinTotal', config.join.totalPerDay, 24 * HOUR),
   };
 }
 
@@ -46,12 +49,10 @@ export function createKavach({ store, limits = signupLimits(), clientIp = (req) 
   app.use(express.urlencoded({ extended: false }));
   app.use(express.json({ limit: '200kb' }));
 
-  // Twilio calls this when someone dials (or merges a call into) the Kavach number.
-  // Kavach stays silent and opens a live audio stream to /media.
-  app.post('/voice', requireTwilio, (req, res) => {
+  // Kavach stays silent on the call and opens a live audio stream to /media.
+  function streamAudio(req, res, { from, callId }) {
     const host = config.publicUrl ? new URL(config.publicUrl).host : req.headers.host;
-    const from = req.body?.From || '';
-    const token = issueStreamToken({ from, callSid: req.body?.CallSid });
+    const token = issueStreamToken({ from, callSid: req.body?.CallSid, callId });
     res.type('text/xml').send(
       `<?xml version="1.0" encoding="UTF-8"?>
   <Response>
@@ -63,6 +64,16 @@ export function createKavach({ store, limits = signupLimits(), clientIp = (req) 
     </Connect>
   </Response>`,
     );
+  }
+
+  // Twilio calls this when someone dials (or merges a call into) the Kavach number.
+  app.post('/voice', requireTwilio, (req, res) => streamAudio(req, res, { from: req.body?.From || '' }));
+
+  // ... and this when the parent's phone answers a call that Kavach made (/api/calls/join).
+  app.post('/voice/join', requireTwilio, (req, res) => {
+    const callId = String(req.query.call || '');
+    if (!registry.isLive(callId)) return res.type('text/xml').send('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>');
+    streamAudio(req, res, { from: req.body?.To || '', callId });
   });
 
   app.get('/api/status', (_req, res) => {
@@ -134,6 +145,31 @@ export function createKavach({ store, limits = signupLimits(), clientIp = (req) 
 
   app.post('/api/calls/start', auth, (req, res) => res.json(registry.start(req.family, req.body)));
 
+  // The app asks Kavach to call this phone, then answers and merges that call. Only the family's own
+  // number is ever called, only during a protected call, once per call.
+  app.post('/api/calls/join', auth, async (req, res) => {
+    const rec = registry.live(req.family, req.body?.callId);
+    if (!rec) return res.status(404).json({ error: 'no live call' });
+    if (rec.join) return res.status(409).json({ error: 'already calling for this call' });
+    const to = req.family.parentPhone;
+    if (!joinConfigured()) return res.status(503).json({ error: 'Twilio or KAVACH_LINE_NUMBER is not set' });
+    if (!joinAllowedTo(to)) return res.status(403).json({ error: 'Kavach does not call numbers in this country' });
+    if (!limits.joinNumber.allowed(to) || !limits.joinTotal.allowed('all')) return res.status(429).json({ error: 'daily call limit reached' });
+    limits.joinNumber.add(to);
+    limits.joinTotal.add('all');
+    rec.join = { sid: '' };
+    try {
+      rec.join.sid = await callParent(to, `${baseUrl(req)}/voice/join?call=${encodeURIComponent(rec.session.id)}`);
+      rec.session.logEvent('twilio', 'Kavach is calling the phone to join');
+      if (!registry.live(req.family, rec.session.id)) await hangUp(rec.join.sid); // ended meanwhile
+      res.json({ calling: true, maxSeconds: config.join.maxSeconds });
+    } catch (err) {
+      console.error('join failed:', err.message);
+      rec.session.logEvent('twilio', `Kavach could not call the phone: ${err.message}`);
+      res.status(502).json({ error: err.message });
+    }
+  });
+
   app.post('/api/calls/signal', auth, (req, res) => {
     const snap = registry.signal(req.family, req.body);
     if (!snap) return res.status(404).json({ error: 'no live call' });
@@ -149,6 +185,8 @@ export function createKavach({ store, limits = signupLimits(), clientIp = (req) 
   app.post('/api/calls/end', auth, (req, res) => {
     const snap = registry.end(req.family, req.body);
     if (!snap) return res.status(404).json({ error: 'unknown call' });
+    const sid = registry.calls.get(req.body.callId)?.join?.sid;
+    if (sid) hangUp(sid); // stop paying at once
     res.json({ ok: true, risk: snap.risk, level: snap.level });
   });
 

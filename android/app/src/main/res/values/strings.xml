@@ -47,9 +47,10 @@
     <string name="settings" translatable="false">Settings</string>
     <string name="debug_log" translatable="false">Debug log</string>
     <string name="merge_test" translatable="false">Merge test</string>
-    <string name="merge_test_body" translatable="false">Enter any number, call it, answer on the other phone. Kavach then calls its line and tries to merge, showing each step below.</string>
+    <string name="merge_test_body" translatable="false">Enter any number, call it, answer on the other phone. Kavach then calls this phone and tries to merge, showing each step below.</string>
     <string name="number" translatable="false">Number</string>
     <string name="auto_merge" translatable="false">Auto-merge the Kavach line</string>
+    <string name="dial_out" translatable="false">Call Kavach from this phone (needs ISD). Off: Kavach calls this phone.</string>
     <string name="redo_setup" translatable="false">Run setup again</string>
     <string name="share_log" translatable="false">Share log</string>
     <string name="clear" translatable="false">Clear</string>

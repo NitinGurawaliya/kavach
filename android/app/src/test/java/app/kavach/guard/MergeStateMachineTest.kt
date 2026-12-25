@@ -182,6 +182,37 @@ class MergeStateMachineTest {
         assertEquals(CallState.ACTIVE, scam.st)
     }
 
+    @Test fun kavachCallingThisPhoneIsMergedAfterItSettles() {
+        val host = FakeHost()
+        val scam = FakeCall("scam"); host.calls += scam
+        val m = MergeStateMachine(host, settleMs = 1_500)
+        m.start(scam)
+        val k = FakeCall("kavach", CallState.RINGING); host.calls += k
+        k.onConference = { mergeInto(host, k, scam) }
+        m.onKavachCallAdded(k)
+        host.advance(1_300)
+        assertTrue("answering holds the first call, not us", scam.actions.isEmpty())
+        scam.st = CallState.HOLDING
+        k.st = CallState.ACTIVE
+        m.onStateChanged()
+        host.advance(1_400)
+        assertTrue(k.actions.isEmpty())
+        host.advance(200)
+        assertEquals(MergeStateMachine.Phase.MERGED, m.phase)
+    }
+
+    @Test fun serverUnableToCallLeavesTheParentsCallAlone() {
+        val (host, scam, m) = setup()
+        m.start(scam)
+        m.kavachUnavailable("daily limit")
+        assertEquals(MergeStateMachine.Phase.FAILED, m.phase)
+        assertEquals("daily limit", host.failed)
+        assertTrue(scam.actions.isEmpty())
+        // A late call from Kavach is not picked up any more.
+        m.onKavachCallAdded(FakeCall("late", CallState.RINGING))
+        assertNull(m.kavach)
+    }
+
     @Test fun doesNotStartOnANonActiveCall() {
         val (host, _, m) = setup()
         m.start(FakeCall("ringing", CallState.RINGING))

@@ -38,11 +38,15 @@ stt.on('connection', (ws, req) => {
 // Fake Google: checks the signed sign-in, then answers as the AI judge.
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const verdict = readFileSync(new URL('./fixtures/vertex-response.json', import.meta.url));
+const dialled = [];
 const google = createHttpServer(async (req, res) => {
   let body = '';
   for await (const chunk of req) body += chunk;
   res.setHeader('content-type', 'application/json');
-  if (req.url === '/token') {
+  if (req.url.startsWith('/2010-04-01/')) {
+    dialled.push(new URLSearchParams(body)); // fake Twilio
+    res.end(JSON.stringify({ sid: 'CA1' }));
+  } else if (req.url === '/token') {
     const [h, c, sig] = new URLSearchParams(body).get('assertion').split('.');
     const valid = createVerify('RSA-SHA256').update(`${h}.${c}`).verify(publicKey, sig, 'base64url');
     res.statusCode = valid ? 200 : 401;
@@ -62,7 +66,7 @@ const serviceAccount = JSON.stringify({
 // An explicit env file, so a real .env is never read and nothing real is ever sent.
 const envFile = path.join(dir, 'test.env');
 writeFileSync(envFile, [
-  'TWILIO_AUTH_TOKEN=test-auth-token', 'TWILIO_ACCOUNT_SID=', 'ADMIN_KEY=test-admin-key', 'VERTEX_API_KEY=',
+  'TWILIO_AUTH_TOKEN=test-auth-token', 'TWILIO_ACCOUNT_SID=ACtest', 'TWILIO_FROM=', `TWILIO_API_URL=${googleUrl}`, 'ADMIN_KEY=test-admin-key', 'VERTEX_API_KEY=',
   'KAVACH_LINE_NUMBER=+15550001111', 'SARVAM_API_KEY=fake-key', `VERTEX_SERVICE_ACCOUNT_JSON='${serviceAccount}'`, `VERTEX_URL=${googleUrl}`, `SARVAM_URL=ws://127.0.0.1:${stt.address().port}/ws`,
 ].join('\n'));
 
@@ -128,6 +132,17 @@ try {
   assert.ok(seen.at(-1).admin && seen.at(-1).sessions.length);
   live.close();
   ok('live feed is private without the admin key');
+
+  const app = (route, body) => fetch(`${base}${route}`, {
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${out.reg.deviceToken}` }, body: JSON.stringify(body),
+  });
+  const { callId } = await (await app('/api/calls/start', {})).json();
+  assert.equal((await app('/api/calls/join', { callId })).status, 200);
+  await app('/api/calls/end', { callId });
+  await wait(300);
+  assert.deepEqual([dialled[0].get('To'), dialled[0].get('TimeLimit'), dialled[0].get('Url')], ['+919800000000', '180', `${base}/voice/join?call=${callId}`]);
+  assert.equal(dialled[1].get('Status'), 'completed');
+  ok('Kavach calls the phone and hangs up when the call ends');
 
   const tw = await openTwilioStream(base, { from: '+919800000000' });
   heard.audio = 0;

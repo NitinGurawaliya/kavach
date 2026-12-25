@@ -44,6 +44,12 @@ class ServerMessageTest {
         assertEquals(ServerMessage.Cut("काट दी गई", "cut", null), c)
         assertTrue(ServerMessage.parse("""{"type":"risk","level":"weird"}""") is ServerMessage.Unknown)
         assertTrue(ServerMessage.parse("not json") is ServerMessage.Unknown)
+        assertEquals(ServerMessage.Joined, ServerMessage.parse("""{"type":"joined","callId":"ab12"}"""))
+        for (shown in listOf("+12605297181", "0012605297181", "12605297181", "2605297181")) {
+            assertTrue(shown, PhoneNumbers.sameLine(shown, "+12605297181"))
+        }
+        assertFalse(PhoneNumbers.sameLine("+917000012345", "+12605297181"))
+        assertFalse(PhoneNumbers.sameLine("", "+12605297181"))
         assertEquals(ServerMessage.Pong, ServerMessage.parse("""{"type":"pong"}"""))
         assertEquals(100, (ServerMessage.parse("""{"type":"risk","level":"caution","risk":400}""") as ServerMessage.Risk).risk)
     }

@@ -54,7 +54,7 @@ object CallRepo {
                 state = st,
                 incoming = c.isIncoming(),
                 isConference = c.isConferenceCall(),
-                isKavachLine = kavachLine.isNotEmpty() && app.kavach.guard.core.PhoneNumbers.same(c.number(), kavachLine),
+                isKavachLine = kavachLine.isNotEmpty() && app.kavach.guard.core.PhoneNumbers.sameLine(c.number(), kavachLine),
                 connectedAt = connectedAt[id] ?: 0L,
             )
         }

@@ -28,7 +28,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * One protected call: reports it to the server, merges the Kavach line (fail-safe),
+ * One protected call: reports it to the server, gets the Kavach line on a second call (Kavach calls
+ * this phone, so the parent needs no ISD or balance) and merges it (fail-safe),
  * samples on-device signals, keeps the live link open and obeys risk / cut messages.
  *
  * @param mergeTest the hidden "Merge test" screen: an outgoing call the owner placed on purpose.
@@ -47,10 +48,15 @@ class ProtectionController(
     private var sampler: SignalSampler? = null
     private var started = false
     private var finished = false
+    /** Calls merged / server receiving the sound: only both together mean Kavach is listening. */
+    private var merged = false
+    private var joined = false
+    private var tonesStarted = false
+    private val dialOut = prefs.dialOut
     val handle = TelecomCallHandle(call)
     val merge: MergeStateMachine = MergeStateMachine(object : MergeHost {
         override fun log(msg: String) = DebugLog.log(msg)
-        override fun placeKavachCall() = placeKavachLineCall()
+        override fun placeKavachCall() = if (dialOut) placeKavachLineCall() else requestKavachCall()
         override fun schedule(delayMs: Long, action: () -> Unit): Cancellable {
             val r = Runnable(action)
             main.postDelayed(r, delayMs)
@@ -59,14 +65,15 @@ class ProtectionController(
         override fun now(): Long = SystemClock.elapsedRealtime()
         override fun allCalls(): List<CallHandle> = CallRepo.calls.map { TelecomCallHandle(it) }
         override fun onMerged(conference: CallHandle?) {
-            CallRepo.updateProtection { it.copy(mode = "listening") }
+            merged = true
+            showIfListening()
             scope.launch(Dispatchers.IO) { api.note(callId, "merged", merge.lastMethod ?: "") }
         }
         override fun onFailed(reason: String) {
             CallRepo.updateProtection { it.copy(mode = "signals") }
             scope.launch(Dispatchers.IO) { api.note(callId, "merge_failed", reason) }
         }
-    })
+    }, dialTimeoutMs = if (dialOut) 25_000 else 40_000, settleMs = if (dialOut) 0 else 1_500)
 
     val awaitingKavachCall get() = merge.phase == MergeStateMachine.Phase.PLACING
 
@@ -92,14 +99,13 @@ class ProtectionController(
             callId = withContext(Dispatchers.IO) { api.startCall(call.number(), test = mergeTest) }
             DebugLog.log("protect: server callId=${callId ?: "(server unreachable)"}")
             link = LiveLink(prefs.wsUrl()) { msg -> main.post { onServerMessage(msg) } }.also { it.open() }
+            // After calls/start, so the server can tell which call the Kavach line belongs to.
+            if (canMerge) merge.start(handle)
         }
 
         sampler = SignalSampler(context, startedAt) { s -> scope.launch(Dispatchers.IO) { api.signal(callId, s) } }.also { it.start() }
 
-        if (canMerge) {
-            // Give the server ~1 s to record calls/start before the Twilio leg arrives (pairing).
-            main.postDelayed({ if (!finished) merge.start(handle) }, 800)
-        } else {
+        if (!canMerge) {
             val why = when {
                 prefs.kavachLine.isEmpty() -> "impossible (no Kavach line number)"
                 !simOk -> "skipped (call is on the other SIM)"
@@ -107,6 +113,34 @@ class ProtectionController(
             }
             DebugLog.log("protect: auto-merge $why: signals-only mode")
         }
+    }
+
+    private fun requestKavachCall() {
+        val id = callId
+        if (id == null) {
+            scope.launch { merge.kavachUnavailable("server unreachable") }
+            return
+        }
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { api.join(id) }
+            if (!ok) merge.kavachUnavailable("the server could not call this phone")
+        }
+    }
+
+    private fun showIfListening() {
+        if (merged && joined) CallRepo.updateProtection { it.copy(mode = "listening") }
+    }
+
+    /**
+     * Twilio trial accounts play a notice and wait for a key before connecting. Press one until the
+     * server hears the call; on a paid account the server joins at once and this stops.
+     */
+    private fun pressKey(k: Call, left: Int) {
+        if (finished || joined || left == 0 || k.stateCompat() == Call.STATE_DISCONNECTED) return
+        DebugLog.log("protect: Kavach is not listening yet, pressing 1")
+        k.playDtmfTone('1')
+        main.postDelayed({ k.stopDtmfTone() }, 250)
+        main.postDelayed({ pressKey(k, left - 1) }, 2_500)
     }
 
     private fun placeKavachLineCall() {
@@ -120,10 +154,23 @@ class ProtectionController(
         tm.placeCall(Uri.fromParts("tel", prefs.kavachLine, null), extras)
     }
 
-    /** InCallService saw a new outgoing call to the Kavach line. */
+    /** InCallService saw the Kavach line's call (incoming, or outgoing when dialling out). */
     fun onKavachCallAdded(kavach: Call) = merge.onKavachCallAdded(TelecomCallHandle(kavach))
 
-    fun onAnyCallChanged() = merge.onStateChanged()
+    fun onAnyCallChanged() {
+        merge.onStateChanged()
+        val k = (merge.kavach as? TelecomCallHandle)?.call ?: return
+        val st = k.stateCompat()
+        if (!dialOut && !tonesStarted && st == Call.STATE_ACTIVE) {
+            tonesStarted = true
+            main.postDelayed({ pressKey(k, 6) }, 700)
+        }
+        if (merged && !finished && st == Call.STATE_DISCONNECTED) {
+            merged = false
+            DebugLog.log("protect: the Kavach line left (time limit?), signals only from here")
+            CallRepo.updateProtection { it.copy(mode = "signals") }
+        }
+    }
 
     private fun onServerMessage(m: ServerMessage) {
         if (finished) return
@@ -132,6 +179,11 @@ class ProtectionController(
                 it.copy(bannerLevel = m.level, risk = m.risk, reasonHi = m.reasonHi, reasonEn = m.reasonEn)
             }
             is ServerMessage.Cut -> cut(m)
+            is ServerMessage.Joined -> {
+                joined = true
+                DebugLog.log("protect: the server hears the call")
+                showIfListening()
+            }
             else -> Unit
         }
     }
@@ -158,7 +210,7 @@ class ProtectionController(
         val line = prefs.kavachLine
         if (line.isEmpty()) return
         for (c in CallRepo.calls.toList()) {
-            if (c !== call && app.kavach.guard.core.PhoneNumbers.same(c.number(), line) && c.stateCompat() != Call.STATE_DISCONNECTED) {
+            if (c !== call && app.kavach.guard.core.PhoneNumbers.sameLine(c.number(), line) && c.stateCompat() != Call.STATE_DISCONNECTED) {
                 DebugLog.log("protect: hanging up the Kavach line ${CallIds.of(c)}")
                 c.disconnect()
             }

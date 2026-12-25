@@ -62,7 +62,7 @@ export function handleTwilioStream(ws, registry, opts = {}) {
         streamSid = msg.start.streamSid;
         const params = { from: call.from }; // from the signed request, not the socket
         if (registry) {
-          const paired = registry.pairTwilio({ from: params.from, callSid: msg.start.callSid });
+          const paired = registry.pairTwilio({ from: params.from, callId: call.callId });
           session = paired.session;
           rec = paired.rec;
           session.playIntoCall = playIntoCall;

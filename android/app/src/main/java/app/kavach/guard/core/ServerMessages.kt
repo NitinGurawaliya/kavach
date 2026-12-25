@@ -7,6 +7,8 @@ sealed class ServerMessage {
     data class Risk(val level: String, val risk: Int, val reasonHi: String, val reasonEn: String, val callId: String?) : ServerMessage()
     data class Cut(val reasonHi: String, val reasonEn: String, val callId: String?) : ServerMessage()
     data class Hello(val familyId: String) : ServerMessage()
+    /** The server is receiving the sound of the call. */
+    object Joined : ServerMessage()
     object Pong : ServerMessage()
     data class Unknown(val raw: String) : ServerMessage()
 
@@ -22,6 +24,7 @@ sealed class ServerMessage {
                 }
                 "cut" -> Cut(o.optString("reasonHi", ""), o.optString("reasonEn", ""), callId)
                 "hello" -> Hello(o.optString("familyId", ""))
+                "joined" -> Joined
                 "pong" -> Pong
                 else -> Unknown(raw)
             }

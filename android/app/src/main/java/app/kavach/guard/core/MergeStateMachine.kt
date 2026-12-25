@@ -7,7 +7,8 @@ package app.kavach.guard.core
  * telecom/TelecomCallHandle.kt), so this whole flow runs in JVM unit tests with fakes.
  *
  * Flow:
- *  start(scam)  -> host places the Kavach line call
+ *  start(scam)  -> host gets a Kavach line call going: the server calls this phone (the host answers
+ *                  it), or this phone dials the line
  *  Kavach call added -> remember it; if the scam call is not on hold after a moment, hold it
  *  Kavach call ACTIVE -> try, in order, stopping at the first that produces a conference:
  *      a) kavach.conference(scam)   b) scam.conference(kavach)   c) conferenceCall.mergeConference()
@@ -42,7 +43,10 @@ interface Cancellable { fun cancel() }
 
 interface MergeHost {
     fun log(msg: String)
-    /** Place the outgoing call to the Kavach line. The host reports it via [MergeStateMachine.onKavachCallAdded]. */
+    /**
+     * Get the Kavach line on a second call, incoming or outgoing. The host reports it via
+     * [MergeStateMachine.onKavachCallAdded], or [MergeStateMachine.kavachUnavailable] if it cannot come.
+     */
     fun placeKavachCall()
     fun schedule(delayMs: Long, action: () -> Unit): Cancellable
     fun now(): Long
@@ -58,6 +62,8 @@ class MergeStateMachine(
     val dialTimeoutMs: Long = 25_000,
     val holdGraceMs: Long = 1_200,
     val attemptWaitMs: Long = 2_000,
+    /** Pause between Kavach's call becoming active and the first merge attempt. */
+    val settleMs: Long = 0,
 ) {
     enum class Phase { IDLE, PLACING, KAVACH_DIALING, MERGING, MERGED, FAILED, ABORTED }
 
@@ -100,7 +106,7 @@ class MergeStateMachine(
         phase = Phase.PLACING
         try {
             host.placeKavachCall()
-            log("placed call to the Kavach line")
+            log("asked for the Kavach line")
         } catch (e: Throwable) {
             fail("placeCall threw ${e.javaClass.simpleName}: ${e.message}")
             return
@@ -110,7 +116,12 @@ class MergeStateMachine(
         }
     }
 
-    /** Telecom added our outgoing Kavach-line call. */
+    /** The Kavach line will not come (server unreachable, daily limit, ...). */
+    fun kavachUnavailable(reason: String) {
+        if (phase == Phase.PLACING) fail(reason)
+    }
+
+    /** Telecom added the Kavach-line call. */
     fun onKavachCallAdded(call: CallHandle) {
         if (phase != Phase.PLACING) { log("Kavach call added in phase $phase (ignored)"); return }
         kavach = call
@@ -118,7 +129,8 @@ class MergeStateMachine(
         log("Kavach call added: ${call.describe()}; protected call is ${scam?.state}")
         later(holdGraceMs) {
             val s = scam ?: return@later
-            if (phase == Phase.KAVACH_DIALING && s.state == CallState.ACTIVE) {
+            // Answering a second call holds the first one by itself.
+            if (phase == Phase.KAVACH_DIALING && s.state == CallState.ACTIVE && call.state != CallState.RINGING) {
                 log("Telecom did not hold the protected call: calling hold()")
                 safely("hold") { s.hold() }
             }
@@ -152,8 +164,8 @@ class MergeStateMachine(
             phase = Phase.MERGING
             activeAt = host.now()
             log("Kavach call ACTIVE. protected=${s.state} canMerge(k)=${k.canMergeConference} canMerge(s)=${s.canMergeConference} conferenceable(k)=${k.conferenceableIds()} conferenceable(s)=${s.conferenceableIds()}")
-            later(mergeTimeoutMs) { fail("not merged within ${mergeTimeoutMs / 1000}s of the Kavach line answering") }
-            nextAttempt()
+            later(settleMs + mergeTimeoutMs) { fail("not merged within ${mergeTimeoutMs / 1000}s of the Kavach line answering") }
+            if (settleMs > 0) later(settleMs) { nextAttempt() } else nextAttempt()
         }
     }
 

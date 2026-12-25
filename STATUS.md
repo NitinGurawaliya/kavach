@@ -11,6 +11,9 @@ Twilio signatures, one-time stream tokens, sign-up limits); 48/48 server tests g
 The server also runs on Cloudflare's free plan (Durable Object + SQLite). `npm run cf:test` passes on the
 local Cloudflare runtime with a fake Sarvam server; not yet tried with real keys or a real call.
 
+Kavach now calls the parent's phone to listen (3-minute limit) instead of the phone dialling a US number. Tested
+only against fake Twilio servers; not yet with a real call.
+
 Setup in the app is now: allow, pick the SIM, enter the child's number, done (see DECISIONS.md). The setup steps
 further down describe the old, longer flow. Not yet tried on a real phone.
 

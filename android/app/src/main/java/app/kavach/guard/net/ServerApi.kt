@@ -37,6 +37,9 @@ class ServerApi(private val prefs: Prefs) {
         post("/api/calls/start", JSONObject().put("otherNumber", otherNumber).put("startedAt", System.currentTimeMillis()).put("test", test))
             ?.optString("callId")?.ifEmpty { null }
 
+    /** Ask Kavach to call this phone; the app then answers and merges that call. */
+    fun join(callId: String): Boolean = post("/api/calls/join", JSONObject().put("callId", callId)) != null
+
     fun signal(callId: String?, signals: Map<String, Any>): Boolean {
         val s = JSONObject()
         for ((k, v) in signals) s.put(k, v)
