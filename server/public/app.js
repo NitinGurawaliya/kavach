@@ -3,6 +3,10 @@ const calls = new Map();
 const interim = new Map();
 let selected = null;
 
+// Open the dashboard as /#key=ADMIN_KEY to see real calls. The part after # never reaches the server logs.
+const adminKey = new URLSearchParams(location.hash.slice(1)).get('key') || '';
+let keyRejected = false;
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -129,6 +133,9 @@ function upsert(session) {
 
 function connect() {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`);
+  ws.onopen = () => {
+    if (adminKey && !keyRejected) ws.send(JSON.stringify({ type: 'auth', key: adminKey }));
+  };
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
     if (msg.type === 'snapshot') {
@@ -147,7 +154,13 @@ function connect() {
       console.warn(msg.message);
     }
   };
-  ws.onclose = () => setTimeout(connect, 1500);
+  ws.onclose = (e) => {
+    if (e.code === 1008) {
+      keyRejected = true;
+      $('access').textContent = 'That admin key is wrong. Showing demo calls only.';
+    }
+    setTimeout(connect, 1500);
+  };
 }
 
 async function init() {
@@ -163,8 +176,16 @@ async function init() {
   const samples = await (await fetch('/api/samples')).json();
   $('demoButtons').innerHTML = samples.map((s) => `<button data-id="${s.id}">▶ ${esc(s.title)}</button>`).join('');
   for (const b of $('demoButtons').querySelectorAll('button')) {
-    b.onclick = () => fetch(`/api/demo/${b.dataset.id}${$('realAlerts').checked ? '?alerts=1' : ''}`, { method: 'POST' });
+    b.onclick = async () => {
+      const res = await fetch(`/api/demo/${b.dataset.id}${$('realAlerts').checked ? '?alerts=1' : ''}`, {
+        method: 'POST',
+        headers: adminKey ? { authorization: `Bearer ${adminKey}` } : {},
+      });
+      $('demoError').textContent = res.ok ? '' : (await res.json()).error;
+    };
   }
+  $('realAlertsRow').hidden = !adminKey;
+  if (!adminKey) $('access').textContent = 'Showing demo calls only. Real calls need the admin key.';
   connect();
 }
 

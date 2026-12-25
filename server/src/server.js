@@ -11,6 +11,8 @@ import { FamilyStore, publicFamily } from './store.js';
 import { CallRegistry } from './calls.js';
 import { addAppSocket, appConnected } from './devices.js';
 import { familyContext, sendToFamily, welcomeMessage } from './alerts.js';
+import { normalizePhone } from './phone.js';
+import { RateLimiter, isAdminRequest, issueStreamToken, requireTwilio } from './security.js';
 
 export const store = new FamilyStore(config.dataDir);
 export const registry = new CallRegistry(store);
@@ -33,15 +35,17 @@ function escapeXml(s) {
 
 // Twilio calls this when someone dials (or merges a call into) the Kavach number.
 // Kavach stays silent and opens a live audio stream to /media.
-app.post('/voice', (req, res) => {
+app.post('/voice', requireTwilio, (req, res) => {
   const host = config.publicUrl ? new URL(config.publicUrl).host : req.headers.host;
   const from = req.body?.From || '';
+  const token = issueStreamToken({ from, callSid: req.body?.CallSid });
   res.type('text/xml').send(
     `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Connect>
     <Stream url="wss://${host}/media">
       <Parameter name="from" value="${escapeXml(from)}" />
+      <Parameter name="token" value="${token}" />
     </Stream>
   </Connect>
 </Response>`,
@@ -55,19 +59,25 @@ app.get('/api/status', (_req, res) => {
     aiJudge: features.llm,
     llmProvider: config.llmProvider,
     kavachLine: Boolean(config.kavachLineNumber),
-    families: store.families.length,
     alerts: features.alerts ? config.twilio.channel : 'dry-run',
-    parent: config.family.parentName,
-    family: config.family.contacts.map((c) => c.name),
     thresholds: config.thresholds,
   });
 });
 
 app.get('/api/samples', (_req, res) => res.json(listSamples()));
 
+const demoLimit = new RateLimiter(30, 60_000);
+
+// Anyone may replay a demo (rules only). Real alerts and the paid AI judge need the admin key.
 app.post('/api/demo/:id', (req, res) => {
+  const admin = isAdminRequest(req);
   const sendAlerts = req.query.alerts === '1';
-  runDemo(req.params.id, { sendAlerts }).catch((err) => console.error('demo failed:', err));
+  if (sendAlerts && !admin) return res.status(403).json({ error: 'sending real alerts needs the admin key' });
+  if (!admin) {
+    if (!demoLimit.allowed('all')) return res.status(429).json({ error: 'too many demos, try again in a minute' });
+    demoLimit.add('all');
+  }
+  runDemo(req.params.id, { sendAlerts, ...(admin ? {} : { useLlm: false }) }).catch((err) => console.error('demo failed:', err));
   res.json({ started: req.params.id, sendAlerts });
 });
 
@@ -77,11 +87,28 @@ function baseUrl(req) {
   return config.publicUrl || `${req.protocol}://${req.headers.host}`;
 }
 
+const HOUR = 3_600_000;
+const signupLimits = {
+  // The IP can be spoofed behind some proxies; the other two limits do not depend on it.
+  ip: new RateLimiter(config.signup.perIpHour, HOUR),
+  number: new RateLimiter(config.signup.perNumberDay, 24 * HOUR),
+  total: new RateLimiter(config.signup.totalPerHour, HOUR),
+};
+
 // Setup screen on the parent's phone registers the family.
 app.post('/api/families', async (req, res) => {
   const b = req.body || {};
   if (!b.parentPhone || !b.childWhatsapp) return res.status(400).json({ error: 'parentPhone and childWhatsapp are required' });
   if (!b.consentAt) return res.status(400).json({ error: 'parent consent is required' });
+  const checks = [
+    [signupLimits.ip, req.ip],
+    [signupLimits.number, normalizePhone(b.childWhatsapp) || String(b.childWhatsapp)],
+    [signupLimits.total, 'all'],
+  ];
+  if (!checks.every(([limit, key]) => limit.allowed(key))) {
+    return res.status(429).json({ error: 'too many sign-ups, try again later' });
+  }
+  for (const [limit, key] of checks) limit.add(key);
   const fam = store.register(b);
   const dashboardUrl = `${baseUrl(req)}/f/${fam.familyId}?k=${fam.viewKey}`;
   res.json({ familyId: fam.familyId, deviceToken: fam.deviceToken, kavachLineNumber: config.kavachLineNumber, viewKey: fam.viewKey, dashboardUrl });
@@ -141,14 +168,14 @@ app.get('/api/f/:familyId', (req, res) => {
 });
 
 // The child sends any WhatsApp message to the sandbox to (re)open the 24 h window.
-app.post('/whatsapp/incoming', (_req, res) => {
+app.post('/whatsapp/incoming', requireTwilio, (_req, res) => {
   res.type('text/xml').send(
     `<?xml version="1.0" encoding="UTF-8"?><Response><Message>🛡️ Kavach is active. Alerts will arrive here.</Message></Response>`,
   );
 });
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({ noServer: true });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
 
 server.on('upgrade', (req, socket, head) => {
   const url = new URL(req.url, 'http://localhost');
@@ -178,6 +205,8 @@ server.listen(config.port, () => {
   console.log(`  families:       ${store.families.length} registered (${store.file || 'memory'})`);
   if (!config.kavachLineNumber) console.log('  KAVACH_LINE_NUMBER is not set: the app cannot merge calls.');
   console.log(`  alerts:         ${features.alerts ? config.twilio.channel : 'dry-run (set Twilio keys)'}`);
+  if (!config.adminKey) console.log('  ADMIN_KEY is not set: the main dashboard shows demo calls only.');
+  if (!config.twilio.authToken) console.log('  TWILIO_AUTH_TOKEN is not set: calls to /voice are rejected.');
   if (config.publicUrl) console.log(`  Twilio voice webhook: ${config.publicUrl}/voice`);
 });
 

@@ -4,6 +4,10 @@ All 7 milestones are done and committed **locally** (there is no GitHub remote i
 so nothing was pushed). The APK **was built in this session** (`android/app/build/outputs/apk/debug/app-debug.apk`,
 also sent as `app-debug.apk`).
 
+**Update 25 Dec 2026:** the server's public endpoints are locked down (admin key for the main dashboard,
+Twilio signatures, one-time stream tokens, sign-up limits); 48/48 server tests green. See "Security" in
+`server/README.md`. Sign-up still does not verify phone ownership.
+
 ## What works (verified here)
 
 | Area | How it was verified |

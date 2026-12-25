@@ -22,11 +22,13 @@
     <section class="calls">
       <h2>Calls</h2>
       <ul id="callList" class="call-list"><li class="empty">No calls yet.</li></ul>
+      <p id="access" class="muted"></p>
 
       <div class="demo">
         <h2>Try a demo call</h2>
         <div id="demoButtons" class="demo-buttons"></div>
-        <label class="check"><input type="checkbox" id="realAlerts" /> Really send the WhatsApp alerts</label>
+        <p id="demoError" class="muted" role="status"></p>
+        <label class="check" id="realAlertsRow" hidden><input type="checkbox" id="realAlerts" /> Really send the WhatsApp alerts</label>
       </div>
     </section>
 

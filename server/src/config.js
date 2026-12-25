@@ -17,6 +17,16 @@ export const config = {
   port: Number(process.env.PORT || 3000),
   publicUrl: (process.env.PUBLIC_URL || '').replace(/\/$/, ''),
 
+  // Unlocks real calls on the main dashboard (/#key=...). Empty = nobody can see them there.
+  adminKey: process.env.ADMIN_KEY || '',
+
+  // Sign-up sends a WhatsApp message, so it is limited.
+  signup: {
+    perIpHour: Number(process.env.SIGNUP_PER_IP_HOUR || 10),
+    perNumberDay: Number(process.env.SIGNUP_PER_NUMBER_DAY || 3),
+    totalPerHour: Number(process.env.SIGNUP_TOTAL_PER_HOUR || 60),
+  },
+
   twilio: {
     accountSid: process.env.TWILIO_ACCOUNT_SID || '',
     authToken: process.env.TWILIO_AUTH_TOKEN || '',

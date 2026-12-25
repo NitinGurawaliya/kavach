@@ -4,6 +4,8 @@
 import { EventEmitter } from 'node:events';
 import WebSocket from 'ws';
 import { loadSample } from './demo.js';
+import { config } from './config.js';
+import { twilioSignature } from './security.js';
 
 /** A stand-in for Sarvam/Deepgram: the test pushes transcript lines into it. */
 export function makeFakeSttFactory() {
@@ -19,6 +21,24 @@ export function makeFakeSttFactory() {
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** What Twilio does when a call reaches the Kavach line: signed POST /voice, then the /media stream. */
+export async function openTwilioStream(base, { from, callSid = 'CAsim', streamSid = 'MZsim' }) {
+  const body = { From: from, CallSid: callSid };
+  const signature = twilioSignature(config.twilio.authToken, `${config.publicUrl || base}/voice`, body);
+  const res = await fetch(`${base}/voice`, {
+    method: 'POST',
+    headers: { 'x-twilio-signature': signature },
+    body: new URLSearchParams(body),
+  });
+  const token = /name="token" value="([^"]+)"/.exec(await res.text())?.[1];
+  if (!token) throw new Error(`/voice -> ${res.status}, no stream token`);
+  const tw = new WebSocket(`${base.replace(/^http/, 'ws')}/media`);
+  await new Promise((ok, bad) => { tw.on('open', ok); tw.on('error', bad); });
+  tw.send(JSON.stringify({ event: 'connected', protocol: 'Call', version: '1.0.0' }));
+  tw.send(JSON.stringify({ event: 'start', start: { streamSid, callSid, customParameters: { from, token } } }));
+  return tw;
+}
 
 /**
  * @param {object} o
@@ -58,10 +78,7 @@ export async function simulateFullFlow({ base, sttState, sample = 'bank-otp', lo
   log(`📞 Mummy answered +917000012345 -> /api/calls/start (call ${callId}); app link open`);
 
   // 3. The app merges the Kavach line; Twilio opens the media stream from the parent's phone.
-  const tw = new WebSocket(`${wsBase}/media`);
-  await new Promise((res) => tw.on('open', res));
-  tw.send(JSON.stringify({ event: 'connected', protocol: 'Call', version: '1.0.0' }));
-  tw.send(JSON.stringify({ event: 'start', start: { streamSid: 'MZsim', callSid: 'CAsim', customParameters: { from: '+919800000000' } } }));
+  const tw = await openTwilioStream(base, { from: '+919800000000' });
   await wait(100);
   log('🔗 Kavach line merged; Twilio media stream started (paired by parent phone)');
   await post('/api/calls/signal', { callId, signals: { call_duration_min: 1, banking_app_foreground: false } }, reg.deviceToken);

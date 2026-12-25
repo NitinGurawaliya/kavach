@@ -56,7 +56,7 @@ The risk only goes **up** during a call, so a scammer who calms down can't clear
 
 ```bash
 npm install
-npm test                 # 40 tests
+npm test                 # 48 tests
 npm run simulate         # replays the sample calls in the terminal (rules only)
 npm run simulate:full    # the whole app + Twilio flow, ending in an auto-cut
 npm start                # dashboard at http://localhost:3000
@@ -133,6 +133,19 @@ Notes:
 | `src/demo.js`, `samples/` | Demo calls replayed as if live |
 | `public/` | Dashboard (`index.html`) and family dashboard (`family.html`) |
 | `src/simulate-full.js` | `npm run simulate:full`: the whole app + Twilio flow, no phone needed |
+
+---
+
+## Security
+
+- **Main dashboard:** real calls show only at `/#key=ADMIN_KEY`; without the key it shows demo calls.
+  Families use their own `/f/{familyId}?k=…` link.
+- **Twilio:** `/voice` and `/whatsapp/incoming` check Twilio's signature with `TWILIO_AUTH_TOKEN`, so
+  `PUBLIC_URL` must match the webhook URL exactly (a mismatch gives 403 and a log line with the expected
+  URL). `/media` needs the one-time token that a verified `/voice` hands out.
+- **Sign-up** is limited per IP, per alert number and in total (`SIGNUP_*`). The limits are in memory and
+  reset on restart.
+- **Not done:** sign-up does not verify that the person owns the phone numbers they enter.
 
 ---
 

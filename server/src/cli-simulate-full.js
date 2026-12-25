@@ -10,6 +10,9 @@ process.env.PORT = '0';
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), 'kavach-sim-'));
 process.env.KAVACH_LINE_NUMBER ||= '+15550001111';
 process.env.PUBLIC_URL = '';
+// Blank (not deleted, or .env would fill it back in): the made-up numbers must never get real messages.
+process.env.TWILIO_ACCOUNT_SID = '';
+process.env.TWILIO_AUTH_TOKEN = 'simulated';
 
 const { server, _setSttFactory } = await import('./server.js');
 const { makeFakeSttFactory, simulateFullFlow } = await import('./simulate-full.js');

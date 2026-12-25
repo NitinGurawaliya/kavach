@@ -60,6 +60,7 @@ button {
 }
 button:hover { border-color: var(--accent); }
 .check { font-size: 0.82rem; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.check[hidden] { display: none; }
 
 .placeholder {
   background: var(--panel); border: 1px dashed var(--line); border-radius: var(--radius);

@@ -1,17 +1,12 @@
 // Tiny JSON-file store for families and devices. Loaded at start, written atomically
 // (write a temp file, then rename) so a crash never leaves half a file.
 import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs';
-import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { normalizePhone } from './phone.js';
+import { safeEqual } from './security.js';
 
 const token = () => randomBytes(32).toString('hex');
-
-function safeEqual(a, b) {
-  const x = Buffer.from(String(a || ''));
-  const y = Buffer.from(String(b || ''));
-  return x.length === y.length && x.length > 0 && timingSafeEqual(x, y);
-}
 
 export class FamilyStore {
   /** @param {string|null} dir directory for families.json, or null for memory only (tests) */
@@ -71,11 +66,10 @@ export class FamilyStore {
     return f && safeEqual(f.viewKey, key) ? f : null;
   }
 
-  byParentPhone(phone) {
+  /** Every family registered with this parent phone, oldest first. */
+  allByParentPhone(phone) {
     const p = normalizePhone(phone);
-    if (!p) return null;
-    // Most recent registration wins if a phone was set up twice.
-    return [...this.families].reverse().find((f) => f.parentPhone === p) || null;
+    return p ? this.families.filter((f) => f.parentPhone === p) : [];
   }
 
   addDebug(familyId, entries) {

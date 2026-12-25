@@ -11,7 +11,11 @@ process.env.PORT = '0';
 process.env.DATA_DIR = dataDir;
 process.env.KAVACH_LINE_NUMBER = '+15550001111';
 process.env.PUBLIC_URL = 'https://kavach.example.com';
-for (const k of ['SARVAM_API_KEY', 'DEEPGRAM_API_KEY', 'VERTEX_API_KEY', 'VERTEX_PROJECT', 'ANTHROPIC_API_KEY', 'TWILIO_ACCOUNT_SID']) delete process.env[k];
+// Blank rather than deleted: dotenv would refill deleted keys from a real .env and send real messages.
+for (const k of ['SARVAM_API_KEY', 'DEEPGRAM_API_KEY', 'VERTEX_API_KEY', 'VERTEX_PROJECT', 'ANTHROPIC_API_KEY', 'TWILIO_ACCOUNT_SID']) process.env[k] = '';
+process.env.TWILIO_AUTH_TOKEN = 'test-auth-token';
+process.env.ADMIN_KEY = 'test-admin-key';
+for (const k of ['SIGNUP_PER_IP_HOUR', 'SIGNUP_PER_NUMBER_DAY', 'SIGNUP_TOTAL_PER_HOUR']) process.env[k] = '1000';
 
 let server, base, wsBase, mod, fake, sim;
 
@@ -39,12 +43,10 @@ const register = async (parentPhone, extra = {}) =>
   (await post('/api/families', { childName: 'Asha', childWhatsapp: '+919811111111', parentName: 'Papa', parentPhone, consentAt: new Date().toISOString(), ...extra })).body;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function twilio(from) {
-  const tw = new WebSocket(`${wsBase}/media`);
-  return new Promise((res) => tw.on('open', () => {
-    tw.send(JSON.stringify({ event: 'start', start: { streamSid: 'MZ' + Math.random(), callSid: 'CA1', customParameters: { from } } }));
-    setTimeout(() => res(tw), 80);
-  }));
+async function twilio(from) {
+  const tw = await sim.openTwilioStream(base, { from });
+  await wait(80);
+  return tw;
 }
 const view = async (fam) => (await fetch(`${base}/api/f/${fam.familyId}?k=${fam.viewKey}`)).json();
 
@@ -95,11 +97,38 @@ test('unpaired: no family and no recent start -> analysed as "Unpaired call"', a
   const seen = [];
   dash.on('message', (raw) => seen.push(JSON.parse(raw)));
   await new Promise((r) => dash.on('open', r));
+  dash.send(JSON.stringify({ type: 'auth', key: 'test-admin-key' }));
   const tw = await twilio('+12025550123');
   await wait(50);
   assert.ok(seen.some((m) => m.session?.label?.startsWith('Unpaired call')));
   tw.close();
   dash.close();
+});
+
+test('a stranger who signs up with the same parent number does not get its calls', async () => {
+  const fam = await register('+919800000007');
+  const stranger = await register('+919800000007');
+  await post('/api/calls/start', { otherNumber: '+917000000004' }, fam.deviceToken);
+  await post('/api/calls/start', { otherNumber: '+917000000004' }, stranger.deviceToken);
+  const tw = await twilio('+919800000007');
+  fake.state.current.emit('final', 'private words');
+  await wait(50);
+  assert.match(JSON.stringify(await view(fam)), /private words/);
+  assert.doesNotMatch(JSON.stringify(await view(stranger)), /private words/);
+  tw.close();
+});
+
+test('an unknown caller ID is not guessed when two families have a call waiting', async () => {
+  for (const rec of mod.registry.calls.values()) rec.twilio = true;
+  const a = await register('+919800000008');
+  const b = await register('+919800000010');
+  await post('/api/calls/start', {}, a.deviceToken);
+  await post('/api/calls/start', {}, b.deviceToken);
+  const tw = await twilio('+14155550001');
+  fake.state.current.emit('final', 'whose call');
+  await wait(50);
+  for (const f of [a, b]) assert.doesNotMatch(JSON.stringify(await view(f)), /whose call/);
+  tw.close();
 });
 
 test('test call from the setup screen never alerts or cuts', async () => {

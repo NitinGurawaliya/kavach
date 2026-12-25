@@ -7,6 +7,9 @@ import { createStt } from './stt/index.js';
 import { guard } from './guardian.js';
 import { publish } from './hub.js';
 import { features } from './config.js';
+import { redeemStreamToken } from './security.js';
+
+const START_TIMEOUT_MS = 10_000;
 
 /**
  * @param {import('ws').WebSocket} ws
@@ -24,6 +27,9 @@ export function handleTwilioStream(ws, registry, opts = {}) {
     if (!streamSid || ws.readyState !== 1) return;
     ws.send(JSON.stringify({ event: 'media', streamSid, media: { payload: mulaw.toString('base64') } }));
   };
+
+  // Drop sockets that connect but never prove they come from a verified /voice call.
+  const startTimer = setTimeout(() => ws.close(1008, 'no start message'), START_TIMEOUT_MS);
 
   const stop = () => {
     stt?.close();
@@ -45,8 +51,16 @@ export function handleTwilioStream(ws, registry, opts = {}) {
 
     switch (msg.event) {
       case 'start': {
+        if (session) break;
+        const call = redeemStreamToken(msg.start?.customParameters?.token, msg.start?.callSid);
+        if (!call) {
+          console.warn('[security] rejected a /media stream: missing, used or expired token');
+          ws.close(1008, 'bad stream token');
+          break;
+        }
+        clearTimeout(startTimer);
         streamSid = msg.start.streamSid;
-        const params = msg.start.customParameters || {};
+        const params = { from: call.from }; // from the signed request, not the socket
         if (registry) {
           const paired = registry.pairTwilio({ from: params.from, callSid: msg.start.callSid });
           session = paired.session;
@@ -81,5 +95,8 @@ export function handleTwilioStream(ws, registry, opts = {}) {
     }
   });
 
-  ws.on('close', stop);
+  ws.on('close', () => {
+    clearTimeout(startTimer);
+    stop();
+  });
 }

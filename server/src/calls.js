@@ -4,8 +4,8 @@
 // creates the CallSession straight away (so device signals count even if the merge fails).
 // When the merged Kavach line reaches Twilio, the stream is paired to a family:
 //   1. by From == a family's parent phone (normalised),
-//   2. else with the most recent /api/calls/start (any family) within PAIR_WINDOW_MS that
-//      has no Twilio leg yet,
+//   2. else with a /api/calls/start within PAIR_WINDOW_MS that has no Twilio leg yet, but only
+//      if a single family has one: guessing could show a call to the wrong family,
 //   3. else it is an "Unpaired call", still analysed and shown on the main dashboard.
 import { CallSession } from './analyzer/session.js';
 import { guard } from './guardian.js';
@@ -89,6 +89,7 @@ export class CallRegistry {
     return best;
   }
 
+  /** Newest start waiting for its Twilio leg; null if several families have one. */
   _recentUnpaired({ familyId } = {}) {
     const now = Date.now();
     let best = null;
@@ -96,6 +97,7 @@ export class CallRegistry {
       if (rec.twilio || rec.twilioDone || rec.session.endedAt || !rec.family) continue;
       if (familyId && rec.family.familyId !== familyId) continue;
       if (now - rec.startedAt > config.pairWindowMs) continue;
+      if (best && best.family.familyId !== rec.family.familyId) return null;
       if (!best || rec.startedAt > best.startedAt) best = rec;
     }
     return best;
@@ -107,10 +109,16 @@ export class CallRegistry {
    * @returns {{session: CallSession, pairedBy: 'from'|'recent'|'none', rec: object|null}}
    */
   pairTwilio({ from = '' } = {}) {
-    const byFrom = this.store.byParentPhone(from);
+    // Sign-up does not prove who owns a number, so a later sign-up with the same number must not
+    // take over its calls: the oldest one wins, unless only a newer one (the phone was set up
+    // again) has just reported a call.
+    const sameNumber = this.store.allByParentPhone(from);
+    const byFrom = sameNumber[0];
     if (byFrom) {
-      const rec = this._recentUnpaired({ familyId: byFrom.familyId });
-      if (rec) return this._attach(rec, 'from');
+      for (const f of sameNumber) {
+        const rec = this._recentUnpaired({ familyId: f.familyId });
+        if (rec) return this._attach(rec, 'from');
+      }
       // The parent's phone dialled Kavach with no protected call reported: a manual merge
       // or an old app. Analyse it for that family.
       const session = this._newSession(byFrom, { source: 'call', label: `${byFrom.parentName}: call via Kavach line` });
