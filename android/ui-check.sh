@@ -8,9 +8,11 @@ shot() { sleep "${2:-2}"; adb exec-out screencap -p > "shots/$1.png"; }
 start() { adb shell am start -n $PKG/.MainActivity "$@"; }
 # Tap the first thing on screen whose text or description is exactly $1.
 tap() {
-  adb shell uiautomator dump /sdcard/w.xml >/dev/null
-  adb exec-out cat /sdcard/w.xml > w.xml
-  python3 - "$1" <<'PY' > tap.txt
+  for try in 1 2 3; do
+    adb shell rm -f /sdcard/w.xml
+    adb shell uiautomator dump /sdcard/w.xml >/dev/null
+    adb exec-out cat /sdcard/w.xml > w.xml
+    python3 - "$1" <<'PY' > tap.txt
 import re,sys
 s=open('w.xml',encoding='utf8').read()
 for n in re.findall(r'<node [^>]*>',s):
@@ -18,7 +20,10 @@ for n in re.findall(r'<node [^>]*>',s):
         a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups()))
         print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY
-  if [ -s tap.txt ]; then adb shell input tap $(cat tap.txt); else echo "NOT FOUND: $1" | tee -a shots/problems.txt; fi
+    if [ -s tap.txt ]; then adb shell input tap $(cat tap.txt); return; fi
+    sleep 1
+  done
+  echo "NOT FOUND: $1" | tee -a shots/problems.txt
 }
 
 adb install -r app/build/outputs/apk/debug/app-debug.apk
@@ -63,21 +68,22 @@ adb shell am start -a android.intent.action.DIAL -d tel:9812345678 $PKG; shot 08
 adb shell am force-stop $PKG; start; sleep 2; tap "More options"; shot 09-menu 1; tap Settings; shot 10-settings
 
 adb shell input keyevent HOME
-adb emu gsm call 7000098765; shot 11-incoming-heads-up 4
+adb emu gsm call 7000098765; shot 11-incoming-heads-up 1; shot 11-incoming-heads-up-later 2
+adb shell dumpsys notification --noredact | grep -A40 "pkg=$PKG" | head -120 > shots/notification.txt
+adb shell settings get global heads_up_notifications_enabled >> shots/notification.txt
+adb logcat -d | grep -iE "headsup|HeadsUp|Interruption|fullscreen|full-screen|full screen" | tail -40 >> shots/notification.txt
 adb shell am start -n $PKG/.MainActivity; sleep 1; tap "Return to call"; shot 12-incoming
 tap Answer; shot 13-talking 3
 tap Hold; shot 14-hold; tap Hold; sleep 1
 tap Keypad; sleep 1; tap 5; shot 15-in-call-keypad; tap "Hide keypad"
 tap Mute; shot 16-muted 1
-adb emu gsm call 9800000001; shot 17-second-call 4
-adb emu gsm cancel 9800000001; sleep 1
-adb shell am start -n $PKG/.MainActivity; sleep 1; tap "Return to call"; sleep 1; tap End; shot 18-ended 0.6
+tap End; shot 18-ended 0.6
 sleep 3; start; shot 19-recents-after
 
-for s in listening caution scam two; do adb shell am force-stop $PKG; adb shell am start -n $PKG/.ui.GalleryActivity -e state $s; shot 20-gallery-$s 3; done
+for s in listening caution scam two waiting cut; do adb shell am force-stop $PKG; adb shell am start -n $PKG/.ui.GalleryActivity -e state $s; shot 20-gallery-$s 3; done
 adb shell cmd uimode night yes; adb shell am force-stop $PKG; start; shot 30-dark-recents 4; tap Keypad; shot 31-dark-keypad
-adb shell run-as $PKG sed -i 's/>en</>hi</' shared_prefs/kavach.xml; adb shell am force-stop $PKG; adb shell cmd uimode night no; start; shot 32-hindi-recents 5
-adb shell am start -n $PKG/.ui.CutActivity; shot 33-cut 3
+adb shell am force-stop $PKG; adb shell "run-as $PKG sed -i 's/>en</>hi</' shared_prefs/kavach.xml"; adb shell cmd uimode night no; start; shot 32-hindi-recents 5
+adb shell am force-stop $PKG; adb shell am start -n $PKG/.ui.GalleryActivity -e state scam; shot 33-hindi-scam 3
 adb logcat -d -s Kavach:I AndroidRuntime:E > shots/log.txt
 grep -A25 "FATAL EXCEPTION" shots/log.txt && exit 1
 exit 0

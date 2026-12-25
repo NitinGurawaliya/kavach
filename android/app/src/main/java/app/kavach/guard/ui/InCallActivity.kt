@@ -9,6 +9,7 @@ import android.telecom.CallAudioState
 import android.telecom.VideoProfile
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -76,7 +77,7 @@ import kotlinx.coroutines.withContext
 class InCallActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0)) // white clock and icons: this screen is always dark
         volumeControlStream = android.media.AudioManager.STREAM_VOICE_CALL // the volume keys change the call, not the ringtone
         setContent {
             KavachTheme(dark = true) {

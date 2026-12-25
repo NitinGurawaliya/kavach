@@ -2,6 +2,7 @@ package app.kavach.guard.ui
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -32,7 +33,7 @@ class CutActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0)) // white clock and icons: this screen is always dark
         val prefs = Prefs(this)
         val child = prefs.childName.ifEmpty { "परिवार" }
         val reasonHi = intent.getStringExtra(EXTRA_REASON_HI).orEmpty().ifEmpty {
