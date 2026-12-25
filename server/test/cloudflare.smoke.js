@@ -2,7 +2,9 @@
 // against it, with a fake Sarvam server. Not part of `npm test` because it downloads wrangler.
 import assert from 'node:assert/strict';
 import { spawn, execSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { generateKeyPairSync, createVerify } from 'node:crypto';
+import { createServer as createHttpServer } from 'node:http';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { once } from 'node:events';
@@ -33,11 +35,35 @@ stt.on('connection', (ws, req) => {
   sttState.current = { emit: (_kind, text) => ws.send(JSON.stringify({ event: 'transcript.final', text })) };
 });
 
+// Fake Google: checks the signed sign-in, then answers as the AI judge.
+const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const verdict = readFileSync(new URL('./fixtures/vertex-response.json', import.meta.url));
+const google = createHttpServer(async (req, res) => {
+  let body = '';
+  for await (const chunk of req) body += chunk;
+  res.setHeader('content-type', 'application/json');
+  if (req.url === '/token') {
+    const [h, c, sig] = new URLSearchParams(body).get('assertion').split('.');
+    const valid = createVerify('RSA-SHA256').update(`${h}.${c}`).verify(publicKey, sig, 'base64url');
+    res.statusCode = valid ? 200 : 401;
+    res.end(JSON.stringify(valid ? { access_token: 'tok', expires_in: 3600 } : { error: 'bad signature' }));
+  } else {
+    res.statusCode = req.headers.authorization === 'Bearer tok' ? 200 : 401;
+    res.end(verdict);
+  }
+}).listen(0, '127.0.0.1');
+await once(google, 'listening');
+const googleUrl = `http://127.0.0.1:${google.address().port}`;
+const serviceAccount = JSON.stringify({
+  project_id: 'p1', client_email: 'k@p1.iam', token_uri: `${googleUrl}/token`,
+  private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+});
+
 // An explicit env file, so a real .env is never read and nothing real is ever sent.
 const envFile = path.join(dir, 'test.env');
 writeFileSync(envFile, [
   'TWILIO_AUTH_TOKEN=test-auth-token', 'TWILIO_ACCOUNT_SID=', 'ADMIN_KEY=test-admin-key', 'VERTEX_API_KEY=',
-  'KAVACH_LINE_NUMBER=+15550001111', 'SARVAM_API_KEY=fake-key', `SARVAM_URL=ws://127.0.0.1:${stt.address().port}/ws`,
+  'KAVACH_LINE_NUMBER=+15550001111', 'SARVAM_API_KEY=fake-key', `VERTEX_SERVICE_ACCOUNT_JSON='${serviceAccount}'`, `VERTEX_URL=${googleUrl}`, `SARVAM_URL=ws://127.0.0.1:${stt.address().port}/ws`,
 ].join('\n'));
 
 let child;
@@ -66,7 +92,7 @@ const ok = (name) => console.log(`ok - ${name}`);
 try {
   await start();
   const status = await (await fetch(`${base}/api/status`)).json();
-  assert.deepEqual([status.speechToText, status.kavachLine, status.alerts], [true, true, 'dry-run']);
+  assert.deepEqual([status.speechToText, status.aiJudge, status.kavachLine, status.alerts], [true, true, true, 'dry-run']);
   ok('settings reach the server');
 
   assert.match(await (await fetch(`${base}/`)).text(), /Kavach/);
@@ -108,6 +134,11 @@ try {
   for (let i = 0; i < 50; i++) tw.send(JSON.stringify({ event: 'media', media: { payload: Buffer.alloc(160, 0xff).toString('base64') } }));
   await wait(500);
   assert.ok(heard.audio >= 3, `audio chunks: ${heard.audio}`);
+  sttState.current.emit('final', 'namaste ji, main aapse kal ke baare mein baat karna chahta tha, sab log kaise hain ghar par, mausam bhi bahut accha hai aaj');
+  await wait(2500);
+  const judged = await (await fetch(`${base}/api/f/${out.reg.familyId}?k=${out.reg.viewKey}`)).json();
+  assert.deepEqual([judged.calls[0].aiRisk, judged.calls[0].aiError], [91, null]);
+  ok('AI judge signs in with a service-account JSON');
   tw.close();
   ok('call audio is forwarded to speech-to-text');
 
@@ -130,6 +161,7 @@ try {
   process.exitCode = 1;
 } finally {
   await stop();
+  google.close();
   stt.close();
   for (const c of stt.clients) c.terminate();
 }

@@ -10,7 +10,7 @@ process.env.PORT = '0';
 process.env.PUBLIC_URL = 'https://kavach.example.com';
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), 'kavach-test-'));
 // Blank, so a real .env can never make the tests call paid services.
-for (const k of ['SARVAM_API_KEY', 'DEEPGRAM_API_KEY', 'VERTEX_API_KEY', 'VERTEX_PROJECT', 'ANTHROPIC_API_KEY', 'TWILIO_ACCOUNT_SID']) process.env[k] = '';
+for (const k of ['SARVAM_API_KEY', 'DEEPGRAM_API_KEY', 'VERTEX_API_KEY', 'VERTEX_SERVICE_ACCOUNT_JSON', 'VERTEX_PROJECT', 'ANTHROPIC_API_KEY', 'TWILIO_ACCOUNT_SID']) process.env[k] = '';
 process.env.TWILIO_AUTH_TOKEN = 'test-auth-token';
 process.env.ADMIN_KEY = 'test-admin-key';
 process.env.SIGNUP_PER_NUMBER_DAY = '2';

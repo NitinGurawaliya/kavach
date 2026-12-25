@@ -56,7 +56,7 @@ The risk only goes **up** during a call, so a scammer who calms down can't clear
 
 ```bash
 npm install
-npm test                 # 48 tests
+npm test                 # 49 tests
 npm run simulate         # replays the sample calls in the terminal (rules only)
 npm run simulate:full    # the whole app + Twilio flow, ending in an auto-cut
 npm start                # dashboard at http://localhost:3000
@@ -103,7 +103,8 @@ npx wrangler secret put SARVAM_API_KEY        # asks for the value; repeat for e
 ```
 
 - Use that address in step 3 (Twilio webhook) and step 5 (app). `PUBLIC_URL` is not needed.
-- `VERTEX_API_KEY` only: service-account files do not work there.
+- Instead of `VERTEX_API_KEY` you can store a whole service-account JSON as `VERTEX_SERVICE_ACCOUNT_JSON`
+  (PowerShell: `Get-Content -Raw key.json | npx wrangler secret put VERTEX_SERVICE_ACCOUNT_JSON`).
 - Call history and transcripts stay in memory for 24 h after the last call, or until the next deploy.
 - `npm run cf:test` plays the whole flow on Cloudflare's runtime on your computer; `npm run cf:dev` runs it.
 

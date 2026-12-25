@@ -118,3 +118,32 @@ test('Vertex: HTTP errors surface so the rules take over', async () => {
     Object.assign(config.vertex, saved);
   }
 });
+
+test('Vertex: a service-account JSON signs in once, then calls the regional endpoint', async () => {
+  const { generateKeyPairSync, createVerify } = await import('node:crypto');
+  const { config } = await import('../src/config.js');
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const saved = { ...config.vertex };
+  Object.assign(config.vertex, {
+    apiKey: '', project: 'p1', location: 'asia-south1', url: '',
+    serviceAccount: { client_email: 'k@p1.iam', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) },
+  });
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, init });
+    if (url === 'https://oauth2.googleapis.com/token') return Response.json({ access_token: 'tok', expires_in: 3600 });
+    return Response.json(fixture('vertex-response.json'));
+  };
+  try {
+    await judgeWithVertex('s', 'u', { fetchImpl });
+    await judgeWithVertex('s', 'u', { fetchImpl });
+  } finally {
+    Object.assign(config.vertex, saved);
+  }
+  assert.equal(calls.length, 3); // one sign-in, two judgements
+  const jwt = new URLSearchParams(calls[0].init.body).get('assertion').split('.');
+  assert.ok(createVerify('RSA-SHA256').update(`${jwt[0]}.${jwt[1]}`).verify(publicKey, jwt[2], 'base64url'));
+  assert.equal(JSON.parse(Buffer.from(jwt[1], 'base64url')).iss, 'k@p1.iam');
+  assert.match(calls[1].url, /^https:\/\/asia-south1-aiplatform\.googleapis\.com\/v1\/projects\/p1\//);
+  assert.equal(calls[1].init.headers.authorization, 'Bearer tok');
+});

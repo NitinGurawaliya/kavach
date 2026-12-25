@@ -12,7 +12,7 @@ process.env.DATA_DIR = dataDir;
 process.env.KAVACH_LINE_NUMBER = '+15550001111';
 process.env.PUBLIC_URL = 'https://kavach.example.com';
 // Blank rather than deleted: dotenv would refill deleted keys from a real .env and send real messages.
-for (const k of ['SARVAM_API_KEY', 'DEEPGRAM_API_KEY', 'VERTEX_API_KEY', 'VERTEX_PROJECT', 'ANTHROPIC_API_KEY', 'TWILIO_ACCOUNT_SID']) process.env[k] = '';
+for (const k of ['SARVAM_API_KEY', 'DEEPGRAM_API_KEY', 'VERTEX_API_KEY', 'VERTEX_SERVICE_ACCOUNT_JSON', 'VERTEX_PROJECT', 'ANTHROPIC_API_KEY', 'TWILIO_ACCOUNT_SID']) process.env[k] = '';
 process.env.TWILIO_AUTH_TOKEN = 'test-auth-token';
 process.env.ADMIN_KEY = 'test-admin-key';
 for (const k of ['SIGNUP_PER_IP_HOUR', 'SIGNUP_PER_NUMBER_DAY', 'SIGNUP_TOTAL_PER_HOUR']) process.env[k] = '1000';

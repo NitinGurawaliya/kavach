@@ -13,6 +13,20 @@ function parseContacts(raw) {
     });
 }
 
+/** The whole service-account JSON pasted into one setting (for hosts without a disk). */
+function parseServiceAccount(raw) {
+  if (!raw?.trim()) return null;
+  try {
+    const sa = JSON.parse(raw.replace(/^\uFEFF/, ''));
+    if (sa.client_email && sa.private_key) return sa;
+  } catch {
+    /* reported below; never log the value */
+  }
+  console.error('VERTEX_SERVICE_ACCOUNT_JSON is not a service-account JSON file, so it is ignored.');
+  return null;
+}
+const serviceAccount = parseServiceAccount(process.env.VERTEX_SERVICE_ACCOUNT_JSON);
+
 export const config = {
   port: Number(process.env.PORT || 3000),
   publicUrl: (process.env.PUBLIC_URL || '').replace(/\/$/, ''),
@@ -50,7 +64,9 @@ export const config = {
 
   vertex: {
     apiKey: process.env.VERTEX_API_KEY || '',
-    project: process.env.VERTEX_PROJECT || '',
+    serviceAccount,
+    project: process.env.VERTEX_PROJECT || serviceAccount?.project_id || '',
+    url: process.env.VERTEX_URL || '', // tests only: replaces https://...googleapis.com
     location: process.env.VERTEX_LOCATION || 'asia-south1',
     model: process.env.VERTEX_MODEL || 'gemini-3.8-flash',
     thinkingLevel: process.env.VERTEX_THINKING_LEVEL || 'LOW',
@@ -91,7 +107,7 @@ export const features = {
   },
   get llm() {
     if (config.llmProvider === 'anthropic') return Boolean(config.llm.apiKey);
-    return Boolean(config.vertex.apiKey || (config.vertex.project && config.vertex.credentialsFile));
+    return Boolean(config.vertex.apiKey || (config.vertex.project && (config.vertex.serviceAccount || config.vertex.credentialsFile)));
   },
   get alerts() {
     return Boolean(config.twilio.accountSid && config.twilio.authToken && config.twilio.from);
