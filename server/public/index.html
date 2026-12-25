@@ -3,52 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#00695c" />
   <title>Kavach — scam call guard</title>
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="icon" href="/favicon.svg" />
+  <script type="module" crossorigin src="/index.js"></script>
+  <link rel="modulepreload" crossorigin href="/ui.js">
+  <link rel="stylesheet" crossorigin href="/ui.css">
 </head>
 <body>
-  <header class="top">
-    <div class="brand">
-      <span class="shield" aria-hidden="true">🛡️</span>
-      <div>
-        <h1>Kavach</h1>
-        <p class="tag">Listens to calls from unknown numbers and warns the family the moment it sounds like a scam.</p>
-      </div>
-    </div>
-    <div class="chips" id="chips"></div>
-  </header>
-
-  <main class="layout">
-    <section class="calls">
-      <h2>Calls</h2>
-      <ul id="callList" class="call-list"><li class="empty">No calls yet.</li></ul>
-      <p id="access" class="muted"></p>
-
-      <div class="demo">
-        <h2>Try a demo call</h2>
-        <div id="demoButtons" class="demo-buttons"></div>
-        <p id="demoError" class="muted" role="status"></p>
-        <label class="check" id="realAlertsRow" hidden><input type="checkbox" id="realAlerts" /> Really send the WhatsApp alerts</label>
-      </div>
-    </section>
-
-    <section class="detail" id="detail">
-      <div class="placeholder">
-        <p>Start a demo call, or merge a real call with your Kavach number.</p>
-      </div>
-    </section>
-
-    <aside class="phone" aria-label="What the parent and family receive">
-      <h2>What the family gets</h2>
-      <div class="phone-frame">
-        <div class="phone-top">WhatsApp</div>
-        <div id="phoneMessages" class="phone-messages">
-          <p class="muted">Warnings appear here when a call turns into a scam.</p>
-        </div>
-      </div>
-    </aside>
-  </main>
-
-  <script src="/app.js" type="module"></script>
+  <div id="root"></div>
 </body>
 </html>

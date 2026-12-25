@@ -1,0 +1,55 @@
+/* Plain variables, not light-dark(): the build rewrites that in a way Mantine's switch does not reach. */
+:root {
+  --k-page: #f4f7f6;
+  --k-hover: #eef3f1;
+  --k-picked: #dff1ed;
+  --k-scam: #fdf0ef;
+  --k-caution: #fff8e6;
+  --k-said: #eef2f0;
+  --k-said-right: #d9efe9;
+  --k-mark: #ffd3cf;
+  --k-flag: #f6f8f7;
+  --k-chat: #e8e1d8;
+  --k-bubble: #fff;
+}
+[data-mantine-color-scheme='dark'] {
+  --k-page: #101413;
+  --k-hover: #1c2120;
+  --k-picked: #12332d;
+  --k-scam: #2c1615;
+  --k-caution: #2a2312;
+  --k-said: #262c2a;
+  --k-said-right: #163b34;
+  --k-mark: #7a2320;
+  --k-flag: #1c2120;
+  --k-chat: #0d1714;
+  --k-bubble: #1f2c28;
+}
+
+body { background: var(--k-page); }
+.top { background: var(--mantine-color-body); border-bottom: 1px solid var(--mantine-color-default-border); position: sticky; top: 0; z-index: 5; }
+.dim { color: var(--mantine-color-dimmed); flex-shrink: 0; }
+.wrap { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.call { font: inherit; color: inherit; width: 100%; cursor: pointer; border: 1px solid transparent; background: transparent; }
+.call:hover { background: var(--k-hover); }
+.call[data-on] { background: var(--k-picked); border-color: var(--mantine-color-teal-5); }
+.call:focus-visible { outline: 2px solid var(--mantine-color-teal-6); outline-offset: 1px; }
+
+.verdict[data-level='scam'] { background: var(--k-scam); border-color: var(--mantine-color-red-4); }
+.verdict[data-level='caution'] { background: var(--k-caution); border-color: var(--mantine-color-yellow-5); }
+
+.line { display: flex; flex-direction: column; align-items: flex-start; }
+.line[data-side='right'] { align-items: flex-end; }
+.said { max-width: 90%; background: var(--k-said); }
+.line[data-side='right'] .said { background: var(--k-said-right); }
+mark { background: var(--k-mark); color: inherit; border-radius: 4px; padding: 0 3px; font-weight: 600; }
+
+.flag { background: var(--k-flag); }
+.chat { background: var(--k-chat); border-radius: var(--mantine-radius-md); }
+.bubble { max-width: 560px; background: var(--k-bubble); }
+.log { font: 12.5px/1.6 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; } }

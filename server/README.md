@@ -145,6 +145,7 @@ Notes:
 | `src/cloudflare/`, `wrangler.jsonc` | Runs the app on Cloudflare: Durable Object, SQLite storage, WebSocket adapter |
 | `src/twilio-media.js` | Receives call audio from Twilio, sends it to speech-to-text, plays beeps back |
 | `src/join.js` | Calls the parent's phone during a protected call, and hangs up |
+| `public/` | The built dashboard. Source: `../dashboard` (React, Mantine); `npm run build` there writes here |
 | `src/stt/sarvam.js`, `src/stt/deepgram.js`, `src/stt/gemini.js` | Live speech-to-text (Sarvam default) |
 | `src/analyzer/vertex.js` | Gemini on Vertex AI (express-mode key or service account) |
 | `src/analyzer/signals.js`, `src/analyzer/autocut.js` | Device-signal scoring, the near-certain auto-cut rule |
@@ -156,7 +157,6 @@ Notes:
 | `src/alerts.js` | WhatsApp/SMS via Twilio, the parent and family messages |
 | `src/audio/mulaw.js` | Generates the warning beep in phone audio format |
 | `src/demo.js`, `samples/` | Demo calls replayed as if live |
-| `public/` | Dashboard (`index.html`) and family dashboard (`family.html`) |
 | `src/simulate-full.js` | `npm run simulate:full`: the whole app + Twilio flow, no phone needed |
 
 ---

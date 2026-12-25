@@ -23,6 +23,17 @@ One line each: decision — why. Doc URLs used are listed at the end.
   scam that starts later is missed. Daily limits (20 per number, 50 in total) and +91 only, because sign-up does
   not verify numbers. Twilio trial accounts want a key press first, so the app presses 1 until audio arrives.
   Needs call waiting, and the carrier must pass Kavach's caller ID and allow conferences: untested on a real phone.
+- The app is a full phone app, not only a big keypad: once Kavach is the default phone app it replaces everything the old
+  one did. It uses Android's own call log, contacts and block list. Adding and editing contacts opens the contacts app.
+- Call-log and contact-writing permissions are asked for but not required: protection must not depend on them.
+- History hides Kavach's line, and overlapping entries for one caller, which joining creates. "Scam call stopped" labels
+  come from results kept on the phone.
+- Hold, Add call and Merge are off while Kavach is joining, because joining uses the same Android calls.
+- Icons are Google's Material Symbols (Apache 2.0), copied in as drawables. The app colour is now teal; orange read as a warning.
+- The dashboard is React + Mantine in `dashboard/`. Its build is committed in `server/public`, so the server and the
+  Cloudflare deploy need no build step. Run `npm run build` in `dashboard/` after changing it.
+- There is no Android SDK on the owner's PC, so `.github/workflows/ui-check.yml` runs the app on an emulator with made-up
+  data and keeps screenshots.
 - Live speech-to-text is Gemini on the existing Vertex key (`STT_PROVIDER=gemini`), because on 25 Dec 2026 Sarvam refused a
   real call with `quota_exceeded`. Call audio now goes to Google as well as the transcript. The call is cut at pauses into
   3-8 s pieces and silence is never sent, because Gemini invented words for it. Set it back to `sarvam` once it has credits.
