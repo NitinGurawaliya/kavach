@@ -22,7 +22,8 @@
     "ALERT_CHANNEL": "whatsapp",
     "STT_PROVIDER": "sarvam",
     "LLM_PROVIDER": "vertex",
-    "VERTEX_MODEL": "gemini-3.8-flash"
+    "VERTEX_MODEL": "gemini-3.8-flash",
+    "VERTEX_LOCATION": "global"
   },
   "observability": { "enabled": true }
 }
