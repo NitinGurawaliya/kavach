@@ -25,6 +25,9 @@ hold, mute, keypad and ending a call were checked on an emulator (`ui-check.yml`
 between two calls, Bluetooth and the SIM picker have not been tried with real calls, and the joining flow has not been
 repeated on a real phone since the rebuild.
 
+The emulator also showed Android 15 silently dropping the new incoming-call pop-up, so the phone would not have rung. Fixed
+with a plain backup notification, and tested by dropping the first one on purpose.
+
 Setup in the app is now: allow, pick the SIM, enter the child's number, done (see DECISIONS.md). The setup steps
 further down describe the old, longer flow. Not yet tried on a real phone.
 
