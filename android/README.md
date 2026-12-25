@@ -21,7 +21,7 @@ Needs the SDK packages `platforms;android-37.2` and `build-tools;37.0.0` (or new
 | `telecom/Notifications.kt`, `CallService.kt` | Incoming full-screen notification + ringtone, `phoneCall` foreground service |
 | `signals/SignalSampler.kt` | Foreground app (UsageStatsManager), remote apps installed during the call, call length |
 | `net/` | HTTPS JSON API, OkHttp WebSocket live link with backoff |
-| `ui/` | Setup flow (consent with Hindi TTS), home (keypad, contacts), in-call, cut screen, settings (PIN), debug log, merge test |
+| `ui/` | Setup, recents, contacts, keypad, contact details, in-call, cut screen, settings (PIN), debug log, merge test |
 
 Hidden settings: long-press the green shield bar on the home screen, enter the 4-digit PIN.
 There: **Merge test**, **Debug log**, auto-merge switch, family dashboard link, run setup again.

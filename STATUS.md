@@ -20,6 +20,11 @@ hold for about 5 s while joining, and hears a network announcement; earlier, Jio
 (the app now asks up to 3 times). Speech-to-text is Gemini because Sarvam has no credits. The cut was decided by the
 rules before the AI judge answered; ordinary calls that mention an OTP are not yet tried on a phone.
 
+The app was then rebuilt as a full phone app and the dashboard with React and Mantine. The app's screens, answering,
+hold, mute, keypad and ending a call were checked on an emulator (`ui-check.yml` keeps the screenshots). Merge, switching
+between two calls, Bluetooth and the SIM picker have not been tried with real calls, and the joining flow has not been
+repeated on a real phone since the rebuild.
+
 Setup in the app is now: allow, pick the SIM, enter the child's number, done (see DECISIONS.md). The setup steps
 further down describe the old, longer flow. Not yet tried on a real phone.
 
