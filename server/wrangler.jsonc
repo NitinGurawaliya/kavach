@@ -23,7 +23,9 @@
     "STT_PROVIDER": "sarvam",
     "LLM_PROVIDER": "vertex",
     "VERTEX_MODEL": "gemini-3.8-flash",
-    "VERTEX_LOCATION": "global"
+    "VERTEX_LOCATION": "global",
+    // Reinstalling the test app signs up again. Remove before launch (default 3).
+    "SIGNUP_PER_NUMBER_DAY": "15"
   },
   "observability": { "enabled": true }
 }

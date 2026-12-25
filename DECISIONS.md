@@ -23,6 +23,8 @@ One line each: decision — why. Doc URLs used are listed at the end.
   scam that starts later is missed. Daily limits (20 per number, 50 in total) and +91 only, because sign-up does
   not verify numbers. Twilio trial accounts want a key press first, so the app presses 1 until audio arrives.
   Needs call waiting, and the carrier must pass Kavach's caller ID and allow conferences: untested on a real phone.
+- While testing, the live server allows 15 sign-ups a day per alert number instead of 3, because every reinstall is a
+  new sign-up. Put it back to 3 before launch (`SIGNUP_PER_NUMBER_DAY` in `server/wrangler.jsonc`).
 - Setup was cut to three screens at the owner's request (replaces PLAN.md 4.3): allow, then SIM + child's number,
   then done. Names, PIN, test call and the separate spoken consent screen are gone; consent is now the button that
   turns protection on, with the text above it. The parent's number is read from the SIM and asked for only when the
