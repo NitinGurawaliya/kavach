@@ -69,7 +69,7 @@ Without keys it runs on the rules and shows the WhatsApp messages as a preview.
 ## Turn on the live phone line
 
 1. `cp .env.example .env` and fill in:
-   - `SARVAM_API_KEY` — live speech-to-text (`STT_PROVIDER=sarvam`, default). Deepgram still works with `STT_PROVIDER=deepgram`.
+   - `SARVAM_API_KEY` — live speech-to-text (`STT_PROVIDER=sarvam`, default). Deepgram still works with `STT_PROVIDER=deepgram`. `STT_PROVIDER=gemini` uses the Vertex key instead; words arrive a few seconds later.
    - AI judge (`LLM_PROVIDER=vertex`, default): either `VERTEX_API_KEY` (Vertex AI express mode),
      or a service account: `GOOGLE_APPLICATION_CREDENTIALS=/path/key.json` + `VERTEX_PROJECT`
      (+ `VERTEX_LOCATION`, default `asia-south1`). Model `VERTEX_MODEL` (default `gemini-3.8-flash`).
@@ -145,7 +145,7 @@ Notes:
 | `src/cloudflare/`, `wrangler.jsonc` | Runs the app on Cloudflare: Durable Object, SQLite storage, WebSocket adapter |
 | `src/twilio-media.js` | Receives call audio from Twilio, sends it to speech-to-text, plays beeps back |
 | `src/join.js` | Calls the parent's phone during a protected call, and hangs up |
-| `src/stt/sarvam.js`, `src/stt/deepgram.js` | Live speech-to-text (Sarvam default, Deepgram fallback) |
+| `src/stt/sarvam.js`, `src/stt/deepgram.js`, `src/stt/gemini.js` | Live speech-to-text (Sarvam default) |
 | `src/analyzer/vertex.js` | Gemini on Vertex AI (express-mode key or service account) |
 | `src/analyzer/signals.js`, `src/analyzer/autocut.js` | Device-signal scoring, the near-certain auto-cut rule |
 | `src/store.js`, `src/calls.js`, `src/devices.js` | Families (JSON file), protected calls + Twilio pairing, app live link |

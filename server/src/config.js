@@ -110,13 +110,16 @@ export const config = {
   },
 };
 
+const vertexReady = () => Boolean(config.vertex.apiKey || (config.vertex.project && (config.vertex.serviceAccount || config.vertex.credentialsFile)));
+
 export const features = {
   get stt() {
+    if (config.sttProvider === 'gemini') return vertexReady();
     return config.sttProvider === 'deepgram' ? Boolean(config.deepgram.apiKey) : Boolean(config.sarvam.apiKey);
   },
   get llm() {
     if (config.llmProvider === 'anthropic') return Boolean(config.llm.apiKey);
-    return Boolean(config.vertex.apiKey || (config.vertex.project && (config.vertex.serviceAccount || config.vertex.credentialsFile)));
+    return vertexReady();
   },
   get alerts() {
     return Boolean(config.twilio.accountSid && config.twilio.authToken && config.twilio.from);

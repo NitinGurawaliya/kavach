@@ -38,7 +38,7 @@ server.on('upgrade', (req, socket, head) => {
 
 server.listen(config.port, () => {
   console.log(`Kavach listening on http://localhost:${server.address().port}`);
-  console.log(`  speech-to-text: ${features.stt ? config.sttProvider : `OFF (set ${config.sttProvider === 'deepgram' ? 'DEEPGRAM_API_KEY' : 'SARVAM_API_KEY'})`}`);
+  console.log(`  speech-to-text: ${features.stt ? config.sttProvider : `OFF (set ${{ deepgram: 'DEEPGRAM_API_KEY', gemini: 'the Vertex key' }[config.sttProvider] || 'SARVAM_API_KEY'})`}`);
   console.log(`  AI judge:       ${features.llm ? config.llmProvider : 'OFF (rules only; set VERTEX_API_KEY or service account)'}`);
   console.log(`  families:       ${store.families.length} registered (${store.file || 'memory'})`);
   if (!config.kavachLineNumber) console.log('  KAVACH_LINE_NUMBER is not set: the app cannot merge calls.');

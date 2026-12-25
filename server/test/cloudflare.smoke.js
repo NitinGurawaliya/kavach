@@ -67,7 +67,7 @@ const serviceAccount = JSON.stringify({
 const envFile = path.join(dir, 'test.env');
 writeFileSync(envFile, [
   'TWILIO_AUTH_TOKEN=test-auth-token', 'TWILIO_ACCOUNT_SID=ACtest', 'TWILIO_FROM=', `TWILIO_API_URL=${googleUrl}`, 'ADMIN_KEY=test-admin-key', 'VERTEX_API_KEY=',
-  'KAVACH_LINE_NUMBER=+15550001111', 'SARVAM_API_KEY=fake-key', `VERTEX_SERVICE_ACCOUNT_JSON='${serviceAccount}'`, `VERTEX_URL=${googleUrl}`, `SARVAM_URL=ws://127.0.0.1:${stt.address().port}/ws`,
+  'KAVACH_LINE_NUMBER=+15550001111', 'STT_PROVIDER=sarvam', 'SIGNUP_PER_NUMBER_DAY=3', 'SARVAM_API_KEY=fake-key', `VERTEX_SERVICE_ACCOUNT_JSON='${serviceAccount}'`, `VERTEX_URL=${googleUrl}`, `SARVAM_URL=ws://127.0.0.1:${stt.address().port}/ws`,
 ].join('\n'));
 
 let child;

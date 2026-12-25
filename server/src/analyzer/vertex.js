@@ -96,6 +96,11 @@ async function bearerToken(v, doFetch, signal) {
  * @returns {Promise<string>} the model's text (JSON)
  */
 export async function judgeWithVertex(system, user, opts = {}) {
+  return callVertex(vertexBody(system, user), opts);
+}
+
+/** Send one generateContent request and return the model's text. */
+export async function callVertex(body, opts = {}) {
   const v = config.vertex;
   const doFetch = opts.fetchImpl || fetch;
   const signal = opts.signal || AbortSignal.timeout(15000);
@@ -104,10 +109,10 @@ export async function judgeWithVertex(system, user, opts = {}) {
   else if (v.project) headers.authorization = `Bearer ${await bearerToken(v, doFetch, signal)}`;
   else throw new Error('Vertex not configured: set VERTEX_API_KEY, VERTEX_SERVICE_ACCOUNT_JSON, or VERTEX_PROJECT + GOOGLE_APPLICATION_CREDENTIALS');
 
-  const res = await doFetch(vertexEndpoint(v), { method: 'POST', signal, headers, body: JSON.stringify(vertexBody(system, user, v)) });
+  const res = await doFetch(vertexEndpoint(v), { method: 'POST', signal, headers, body: JSON.stringify(body) });
   if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`Vertex HTTP ${res.status}: ${body.slice(0, 200)}`);
+    const detail = await res.text().catch(() => '');
+    throw new Error(`Vertex HTTP ${res.status}: ${detail.slice(0, 200)}`);
   }
   return vertexText(await res.json());
 }

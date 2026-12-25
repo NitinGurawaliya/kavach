@@ -147,3 +147,48 @@ test('Vertex: a service-account JSON signs in once, then calls the regional endp
   assert.match(calls[1].url, /^https:\/\/asia-south1-aiplatform\.googleapis\.com\/v1\/projects\/p1\//);
   assert.equal(calls[1].init.headers.authorization, 'Bearer tok');
 });
+
+const tone = (ms, amp) => Buffer.from(Array.from({ length: ms * 8 }, (_, i) => linearToMulaw(amp * Math.sin(i / 3))));
+
+test('Gemini speech-to-text: silence and line noise are never sent', async () => {
+  const { GeminiStream } = await import('../src/stt/gemini.js');
+  let asked = 0;
+  const s = new GeminiStream({ transcribe: async () => { asked++; return 'invented'; } });
+  s.send(Buffer.alloc(8 * 20_000, 0xff));
+  s.send(tone(20_000, 120));
+  s.send(tone(100, 8000)); // a click
+  s.send(Buffer.alloc(8 * 5_000, 0xff));
+  s.close();
+  await s.order;
+  assert.equal(asked, 0);
+});
+
+test('Gemini speech-to-text: pieces end at pauses, stay in order, and one failure does not stop the rest', async () => {
+  const { GeminiStream } = await import('../src/stt/gemini.js');
+  const pieces = [];
+  const s = new GeminiStream({
+    transcribe: async (audio) => {
+      const n = pieces.push(audio.length / 8);
+      await new Promise((r) => setTimeout(r, n === 1 ? 40 : 1)); // the first answer is the slowest
+      if (n === 2) throw new Error('quota');
+      return `piece ${n}`;
+    },
+  });
+  const seen = [];
+  s.on('final', (t) => seen.push(t));
+  s.on('error', (e) => seen.push(e.message));
+  const speech = Buffer.concat([tone(4_000, 6000), Buffer.alloc(8 * 1_000, 0xff), tone(12_000, 6000)]);
+  for (let i = 0; i < speech.length; i += 160) s.send(speech.subarray(i, i + 160)); // as Twilio sends it
+  s.close();
+  await s.order;
+  assert.deepEqual(seen, ['piece 1', 'quota', 'piece 3']);
+  assert.ok(pieces.every((ms) => ms <= 8_000), pieces.join());
+});
+
+test('Gemini speech-to-text: audio goes out as an 8 kHz WAV', async () => {
+  const { wav } = await import('../src/stt/gemini.js');
+  const w = wav(Buffer.alloc(800, 0xff));
+  assert.equal(w.toString('latin1', 0, 4) + w.toString('latin1', 8, 16), 'RIFFWAVEfmt ');
+  assert.equal(w.readUInt32LE(24), 8000);
+  assert.equal(w.length, 44 + 1600);
+});

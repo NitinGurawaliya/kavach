@@ -79,7 +79,13 @@ export function handleTwilioStream(ws, registry, opts = {}) {
         const s = session;
         stt.on('final', (text) => s.addText(text));
         stt.on('interim', (text) => publish({ type: 'interim', id: s.id, text }));
-        stt.on('error', (err) => publish({ type: 'warning', message: `Speech-to-text error: ${err.message}` }));
+        let sttFailed = false;
+        stt.on('error', (err) => {
+          publish({ type: 'warning', message: `Speech-to-text error: ${err.message}` });
+          console.error(`[call ${s.id}] speech-to-text error: ${err.message}`);
+          if (!sttFailed) s.logEvent('stt', `Speech-to-text failed, so this call is not being understood: ${err.message}`);
+          sttFailed = true;
+        });
         break;
       }
       case 'media': {

@@ -23,6 +23,9 @@ One line each: decision — why. Doc URLs used are listed at the end.
   scam that starts later is missed. Daily limits (20 per number, 50 in total) and +91 only, because sign-up does
   not verify numbers. Twilio trial accounts want a key press first, so the app presses 1 until audio arrives.
   Needs call waiting, and the carrier must pass Kavach's caller ID and allow conferences: untested on a real phone.
+- Live speech-to-text is Gemini on the existing Vertex key (`STT_PROVIDER=gemini`), because on 25 Dec 2026 Sarvam refused a
+  real call with `quota_exceeded`. Call audio now goes to Google as well as the transcript. The call is cut at pauses into
+  3-8 s pieces and silence is never sent, because Gemini invented words for it. Set it back to `sarvam` once it has credits.
 - While testing, the live server allows 15 sign-ups a day per alert number instead of 3, because every reinstall is a
   new sign-up. Put it back to 3 before launch (`SIGNUP_PER_NUMBER_DAY` in `server/wrangler.jsonc`).
 - Setup was cut to three screens at the owner's request (replaces PLAN.md 4.3): allow, then SIM + child's number,
