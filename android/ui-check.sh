@@ -69,9 +69,10 @@ adb shell am force-stop $PKG; start; sleep 2; tap "More options"; shot 09-menu 1
 
 adb shell input keyevent BACK; sleep 1; adb shell input keyevent HOME; sleep 1
 adb emu gsm call 7000098765; shot 11-incoming-heads-up 1; shot 11-incoming-heads-up-later 2
-adb shell dumpsys notification --noredact | grep -A40 "pkg=$PKG" | head -120 > shots/notification.txt
-adb shell settings get global heads_up_notifications_enabled >> shots/notification.txt
-adb logcat -d | grep -iE "headsup|HeadsUp|Interruption|fullscreen|full-screen|full screen" | tail -40 >> shots/notification.txt
+# The phone must ring: Android has to hold the incoming-call notification (id 41).
+adb shell dumpsys notification --noredact | grep "NotificationRecord(" | grep "pkg=$PKG" | cut -c1-160 > shots/notification.txt
+adb logcat -b events -d | grep -E "notification_|am_kill|am_proc_start" | grep "$PKG" | cut -c1-240 >> shots/notification.txt
+grep -q "id=41 " shots/notification.txt || echo "NO RINGING NOTIFICATION" | tee -a shots/problems.txt
 adb shell am start -n $PKG/.MainActivity; sleep 1; tap "Return to call"; shot 12-incoming
 tap Answer; shot 13-talking 3
 tap Hold; shot 14-hold; tap Hold; sleep 1
