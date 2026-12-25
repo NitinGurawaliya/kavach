@@ -13,11 +13,12 @@ local Cloudflare runtime with a fake Sarvam server; not yet tried with real keys
 
 Kavach now calls the parent's phone to listen (3-minute limit) instead of the phone dialling a US number. Tested
 only against fake Twilio servers.
-Real-phone tests on 25 Dec 2026 (Jio): Kavach's call was answered and Android really joined the two calls, but
-the app then hung up, because joining replaces the original call objects. Fixed, with a unit test that replays the
-phone's log; at 9:06 PM a real call then stayed joined for 37 s. Nothing was transcribed: Sarvam had no credits, so
-the server now uses Gemini for speech-to-text, not yet tried on a real call. In two other tests Jio did not deliver Kavach's call
-(missed-call SMS instead); the app now asks again up to 3 times. A full scam call has not worked end to end yet.
+**Works end to end on a real phone (Jio, 25 Dec 2026, 10:42 PM):** an unknown caller asked for a bank OTP; Kavach
+joined 7.5 s after the parent answered, cut the call at 22 s, and Twilio accepted the WhatsApp alerts. Joined on 4 of
+4 calls since the fix that keeps protecting after Android replaces the call objects. Known limits: the caller is on
+hold for about 5 s while joining, and hears a network announcement; earlier, Jio twice did not deliver Kavach's call
+(the app now asks up to 3 times). Speech-to-text is Gemini because Sarvam has no credits. The cut was decided by the
+rules before the AI judge answered; ordinary calls that mention an OTP are not yet tried on a phone.
 
 Setup in the app is now: allow, pick the SIM, enter the child's number, done (see DECISIONS.md). The setup steps
 further down describe the old, longer flow. Not yet tried on a real phone.
