@@ -46,7 +46,8 @@ class KavachInCallService : InCallService() {
         CallRepo.service = this
         val prefs = Prefs(this)
         CallRepo.kavachLine = prefs.kavachLine
-        CallRepo.nameLookup = { n -> Contacts.nameFor(this, n) }
+        val names = HashMap<String, String?>() // asked on every change of a call
+        CallRepo.nameLookup = { n -> names.getOrPut(n) { Contacts.nameFor(this, n) } }
     }
 
     override fun onDestroy() {
@@ -70,7 +71,10 @@ class KavachInCallService : InCallService() {
             false
         }
 
-        if (handled) Unit // the parent never sees Kavach's own call ring
+        if (handled) {
+            // The parent never sees Kavach's own call ring. A second call they place themselves is shown.
+            if (!call.isIncoming()) Notifications.openInCall(this)
+        }
         else if (call.stateCompat() == Call.STATE_RINGING) Notifications.showIncoming(this, call)
         else Notifications.openInCall(this)
         CallService.start(this)

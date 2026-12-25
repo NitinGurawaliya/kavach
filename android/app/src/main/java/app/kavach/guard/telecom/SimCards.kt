@@ -34,6 +34,12 @@ object SimCards {
         emptyList()
     }
 
+    /** The calling account for a [SimCard.id]. */
+    @SuppressLint("MissingPermission")
+    fun handle(context: Context, id: String): PhoneAccountHandle? = try {
+        context.getSystemService(TelecomManager::class.java).callCapablePhoneAccounts.firstOrNull { idOf(it) == id }
+    } catch (_: SecurityException) { null }
+
     @SuppressLint("MissingPermission")
     private fun number(tm: TelecomManager, h: PhoneAccountHandle): String = try {
         PhoneNumbers.normalize(tm.getLine1Number(h))

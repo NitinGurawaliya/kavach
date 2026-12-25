@@ -6,15 +6,12 @@
     <string name="incoming_call">Incoming call</string>
     <string name="unknown_number">Unknown number</string>
     <string name="answer">Answer</string>
-    <string name="reject">Reject</string>
+    <string name="reject">Decline</string>
     <string name="end_call">End</string>
     <string name="mute">Mute</string>
-    <string name="unmute">Unmute</string>
     <string name="speaker">Speaker</string>
-    <string name="speaker_off">Speaker off</string>
     <string name="ongoing_call">Call in progress</string>
     <string name="protecting_call">Kavach is protecting this call</string>
-    <string name="protecting_badge">🛡️ Kavach is protecting this call</string>
     <string name="protect_listening">Listening for scams</string>
     <string name="protect_merging">Connecting protection…</string>
     <string name="protect_signals">Watching for danger signs</string>
@@ -44,17 +41,17 @@
     <string name="no_contacts">No contacts (or permission not given)</string>
     <string name="enter_pin">Enter PIN</string>
     <string name="wrong_pin">Wrong PIN</string>
-    <string name="settings" translatable="false">Settings</string>
-    <string name="debug_log" translatable="false">Debug log</string>
-    <string name="merge_test" translatable="false">Merge test</string>
-    <string name="merge_test_body" translatable="false">Enter any number, call it, answer on the other phone. Kavach then calls this phone and tries to merge, showing each step below.</string>
-    <string name="number" translatable="false">Number</string>
-    <string name="auto_merge" translatable="false">Auto-merge the Kavach line</string>
-    <string name="dial_out" translatable="false">Call Kavach from this phone (needs ISD). Off: Kavach calls this phone.</string>
-    <string name="redo_setup" translatable="false">Run setup again</string>
-    <string name="share_log" translatable="false">Share log</string>
-    <string name="clear" translatable="false">Clear</string>
-    <string name="open_dashboard" translatable="false">Open family dashboard</string>
+    <string name="settings">Settings</string>
+    <string name="debug_log">Debug log</string>
+    <string name="merge_test">Merge test</string>
+    <string name="merge_test_body">Enter any number, call it, answer on the other phone. Kavach then calls this phone and tries to merge, showing each step below.</string>
+    <string name="number">Number</string>
+    <string name="auto_merge">Check unknown callers for scams</string>
+    <string name="dial_out">Call Kavach from this phone (needs ISD)</string>
+    <string name="redo_setup">Run setup again</string>
+    <string name="share_log">Share log</string>
+    <string name="clear">Clear</string>
+    <string name="open_dashboard">Open family dashboard</string>
 
     <string name="cut_title">Call cut for your safety</string>
     <string name="cut_call_child">Call %1$s</string>
@@ -67,4 +64,93 @@
     <string name="child_title">Who should get the alert?</string>
     <string name="consent_body">Ask your parent first: when an unknown number calls, Kavach listens to the call to check for scams. The sound is not saved.</string>
     <string name="usage_optional">Optional: lets Kavach notice if a banking or screen-sharing app is opened during a call.</string>
+
+    <string name="tab_recents">Recents</string>
+    <string name="search_hint">Search contacts and numbers</string>
+    <string name="clear_search">Clear search</string>
+    <string name="more">More options</string>
+    <string name="new_contact">New contact</string>
+    <string name="clear_history">Clear call history</string>
+    <string name="clear_history_body">Delete every call from the list? This cannot be undone.</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="no_results">Nothing found</string>
+    <string name="call_number">Call %1$s</string>
+    <string name="add_to_contacts">Add to contacts</string>
+    <string name="return_to_call">Return to call</string>
+    <string name="filter_all">All</string>
+    <string name="filter_missed">Missed</string>
+    <string name="filter_unknown">Unknown</string>
+    <string name="filter_scam">Scam</string>
+    <string name="history_permission">Allow access to see your recent calls.</string>
+    <string name="allow">Allow</string>
+    <string name="no_history">No calls here yet</string>
+    <string name="no_scams">No scam calls found</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="older">Older</string>
+    <string name="just_now">Just now</string>
+    <string name="tap_to_fix">Tap to fix this</string>
+    <string name="unknown_checked">Unknown callers are checked for scams</string>
+    <string name="private_number">Private number</string>
+    <string name="message">Message</string>
+    <string name="add_contact">Add</string>
+    <string name="block">Block</string>
+    <string name="unblock">Unblock</string>
+    <string name="details">Details</string>
+    <string name="tag_cut">Scam call stopped</string>
+    <string name="tag_scam">Likely scam</string>
+    <string name="tag_caution">Be careful</string>
+    <string name="type_incoming">Incoming call</string>
+    <string name="type_outgoing">Outgoing call</string>
+    <string name="type_missed">Missed call</string>
+    <string name="type_rejected">Declined call</string>
+    <string name="send_message">Send a message</string>
+    <string name="copy_number">Copy number</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Number copied</string>
+    <string name="paste">Paste</string>
+    <string name="call_short">Call</string>
+    <string name="erase">Erase</string>
+    <string name="favourite">Favourite</string>
+    <string name="edit">Edit</string>
+    <string name="not_in_contacts">Not in your contacts</string>
+    <string name="block_number">Block this number</string>
+    <string name="unblock_number">Unblock this number</string>
+    <string name="call_history">Call history</string>
+    <string name="delete_history">Delete these calls</string>
+    <string name="no_app">This phone has no app for that</string>
+    <string name="conference_call">Conference call</string>
+    <string name="call_ended">Call ended</string>
+    <string name="current_call">Current call</string>
+    <string name="swap">Switch</string>
+    <string name="will_protect">If you answer, Kavach listens for signs of a scam</string>
+    <string name="answer_hold">Hold and answer</string>
+    <string name="reply_title">Reply with a message</string>
+    <string name="reply_1">I can\'t talk now. I\'ll call you later.</string>
+    <string name="reply_2">Please send me a message.</string>
+    <string name="reply_3">I\'m on my way.</string>
+    <string name="reply_own">Write my own…</string>
+    <string name="hide_keypad">Hide keypad</string>
+    <string name="add_call">Add call</string>
+    <string name="hold">Hold</string>
+    <string name="merge">Merge</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="phone_earpiece">Phone</string>
+    <string name="choose_sim">Call with which SIM?</string>
+    <string name="set_protection">Protection</string>
+    <string name="set_calls">Calls</string>
+    <string name="set_advanced">Advanced</string>
+    <string name="auto_merge_sub">Unknown callers only. The sound is not saved.</string>
+    <string name="any_sim">Any SIM</string>
+    <string name="open_dashboard_sub">Every protected call, and why it was stopped</string>
+    <string name="blocked_numbers">Blocked numbers</string>
+    <string name="sim_settings">SIM and call settings</string>
+    <string name="sim_settings_sub">Call waiting, forwarding, default SIM</string>
+    <string name="sounds">Ringtone and sounds</string>
+    <string name="language">Language</string>
+    <plurals name="scams_stopped">
+        <item quantity="one">%d scam call stopped</item>
+        <item quantity="other">%d scam calls stopped</item>
+    </plurals>
 </resources>

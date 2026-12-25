@@ -4,11 +4,13 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.Person
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.os.Build
 import android.telecom.Call
 import android.telecom.VideoProfile
 import app.kavach.guard.R
@@ -52,23 +54,45 @@ object Notifications {
     private fun action(context: Context, act: String, code: Int): PendingIntent =
         PendingIntent.getBroadcast(context, code, Intent(context, CallActionReceiver::class.java).setAction(act), PendingIntent.FLAG_IMMUTABLE)
 
-    fun showIncoming(context: Context, call: Call) {
+    /** @param silent the parent pressed a volume key: keep the notification, stop the ringing */
+    fun showIncoming(context: Context, call: Call, silent: Boolean = false) {
         createChannels(context)
         val number = call.number()
         val who = CallRepo.nameLookup(number) ?: number.ifEmpty { context.getString(R.string.unknown_number) }
-        val n = Notification.Builder(context, CH_INCOMING)
+        val answer = action(context, CallActionReceiver.ANSWER, 3)
+        val reject = action(context, CallActionReceiver.REJECT, 4)
+        val b = Notification.Builder(context, if (silent) CH_ONGOING else CH_INCOMING)
             .setSmallIcon(R.drawable.ic_shield)
-            .setContentTitle(context.getString(R.string.incoming_call))
-            .setContentText(who)
+            .setContentTitle(who)
+            .setContentText(context.getString(R.string.incoming_call))
             .setCategory(Notification.CATEGORY_CALL)
             .setOngoing(true)
             .setFullScreenIntent(inCallIntent(context, 1), true)
             .setContentIntent(inCallIntent(context, 2))
-            .addAction(Notification.Action.Builder(null, context.getString(R.string.answer), action(context, CallActionReceiver.ANSWER, 3)).build())
-            .addAction(Notification.Action.Builder(null, context.getString(R.string.reject), action(context, CallActionReceiver.REJECT, 4)).build())
-            .build()
-        n.flags = n.flags or Notification.FLAG_INSISTENT // keep ringing
-        context.getSystemService(NotificationManager::class.java).notify(INCOMING_ID, n)
+        if (Build.VERSION.SDK_INT >= 31) {
+            b.setStyle(Notification.CallStyle.forIncomingCall(Person.Builder().setName(who).setImportant(true).build(), reject, answer))
+        } else {
+            b.addAction(Notification.Action.Builder(null, context.getString(R.string.answer), answer).build())
+            b.addAction(Notification.Action.Builder(null, context.getString(R.string.reject), reject).build())
+        }
+        val n = b.build()
+        if (!silent) n.flags = n.flags or Notification.FLAG_INSISTENT // keep ringing
+        try {
+            context.getSystemService(NotificationManager::class.java).notify(INCOMING_ID, n)
+        } catch (e: RuntimeException) {
+            DebugLog.log("incoming notification: ${e.javaClass.simpleName} ${e.message}")
+        }
+        silenced = silent
+    }
+
+    private var silenced = false
+
+    /** Stop the ringing. False if nothing is ringing, so the volume key keeps its normal job. */
+    fun silence(context: Context): Boolean {
+        val call = CallRepo.calls.firstOrNull { it.stateCompat() == Call.STATE_RINGING } ?: return false
+        if (silenced) return false
+        showIncoming(context, call, silent = true)
+        return true
     }
 
     fun cancelIncoming(context: Context) {
@@ -113,7 +137,7 @@ class CallActionReceiver : BroadcastReceiver() {
                 Notifications.openInCall(context)
             }
             REJECT -> ringing?.reject(false, null)
-            HANGUP -> CallRepo.calls.lastOrNull()?.disconnect()
+            HANGUP -> CallRepo.tiles().firstOrNull()?.let { CallRepo.hangUp(it) }
         }
         Notifications.cancelIncoming(context)
     }

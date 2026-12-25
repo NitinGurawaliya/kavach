@@ -17,6 +17,7 @@ import app.kavach.guard.core.MergeStateMachine
 import app.kavach.guard.core.ServerMessage
 import app.kavach.guard.data.DebugLog
 import app.kavach.guard.data.Prefs
+import app.kavach.guard.data.ProtectedCalls
 import app.kavach.guard.net.LiveLink
 import app.kavach.guard.net.ServerApi
 import app.kavach.guard.signals.SignalSampler
@@ -51,6 +52,8 @@ class ProtectionController(
     private var started = false
     var finished = false
         private set
+    private var startedAt = 0L
+    private var wasCut = false
     /** Calls merged / server receiving the sound: only both together mean Kavach is listening. */
     private var merged = false
     private var joined = false
@@ -104,7 +107,7 @@ class ProtectionController(
 
     private fun begin() {
         started = true
-        val startedAt = System.currentTimeMillis()
+        startedAt = System.currentTimeMillis()
         DebugLog.log("protect: ${if (mergeTest) "MERGE TEST" else "protected call"} answered ${handle.describe()}")
         // The Kavach line can only be merged on the SIM that has the call.
         val simOk = SimCards.isChosen(context, prefs.simId, call.details?.accountHandle)
@@ -224,6 +227,7 @@ class ProtectionController(
             DebugLog.log("protect: merge test call, not cutting")
             return
         }
+        wasCut = true
         // Hang up everything: the conference (if merged), the scam call and the Kavach line.
         val now = currentCall()
         (merge.conference as? TelecomCallHandle)?.call?.disconnect()
@@ -253,6 +257,10 @@ class ProtectionController(
         if (finished) return
         finished = true
         DebugLog.log("protect: finished ($why)")
+        if (started && !mergeTest) {
+            val level = if (wasCut) "scam" else CallRepo.protection.value.bannerLevel ?: "safe"
+            ProtectedCalls.add(context, ProtectedCalls.Result(call.number(), startedAt, level, wasCut))
+        }
         merge.stop()
         // Never leave the parent on a conference with only the (silent) Kavach line.
         hangUpKavachLine()

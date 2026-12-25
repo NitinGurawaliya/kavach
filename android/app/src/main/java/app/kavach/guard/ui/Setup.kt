@@ -10,11 +10,15 @@ import android.provider.Settings
 import android.telecom.TelecomManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +35,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -44,19 +50,23 @@ import app.kavach.guard.net.ServerApi
 import app.kavach.guard.signals.SignalSampler
 import app.kavach.guard.telecom.CallRepo
 import app.kavach.guard.telecom.SimCards
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
 
 /** Allow (Android's own prompts) -> SIM + child's number -> done. */
 enum class SetupStep { ALLOW, DETAILS, DONE }
+
+/** Call history and favourites. Protection works without them, so setup does not insist. */
+private val OPTIONAL_PERMISSIONS = listOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.WRITE_CALL_LOG, Manifest.permission.WRITE_CONTACTS)
 
 val RUNTIME_PERMISSIONS = buildList {
     add(Manifest.permission.CALL_PHONE)
     add(Manifest.permission.READ_PHONE_STATE)
     add(Manifest.permission.READ_PHONE_NUMBERS)
     add(Manifest.permission.READ_CONTACTS)
+    addAll(OPTIONAL_PERMISSIONS)
     if (android.os.Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
 }.toTypedArray()
 
@@ -64,14 +74,16 @@ fun isDefaultDialer(context: Context): Boolean =
     context.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_DIALER)
 
 fun allPermissionsGranted(context: Context) =
-    RUNTIME_PERMISSIONS.all { context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+    RUNTIME_PERMISSIONS.filter { it !in OPTIONAL_PERMISSIONS }.all { context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
 
 private fun ready(context: Context) = isDefaultDialer(context) && allPermissionsGranted(context)
 
 /** Place a call through Telecom (we are the default dialer). */
-fun placeCall(context: Context, number: String, extras: Bundle = Bundle()) {
+fun placeCall(context: Context, number: String) = placeCall(context, Uri.fromParts("tel", number, null))
+
+fun placeCall(context: Context, uri: Uri) {
     try {
-        context.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", number, null), extras)
+        context.getSystemService(TelecomManager::class.java).placeCall(uri, Bundle())
     } catch (e: SecurityException) {
         DebugLog.log("placeCall refused: ${e.message}")
     }
@@ -89,7 +101,7 @@ fun SetupFlow(resumeTick: Int, onDone: () -> Unit) {
         SetupStep.DONE -> {
             val usage = remember(resumeTick) { SignalSampler.hasUsageAccess(ctx) }
             Page {
-                Text("🛡️", style = MaterialTheme.typography.headlineLarge)
+                Hero(SafeGreen)
                 Text(stringResource(R.string.home_protected), style = MaterialTheme.typography.headlineLarge, color = SafeGreen)
                 Text(stringResource(R.string.done_body))
                 BigButton(stringResource(R.string.finish), onDone, color = SafeGreen)
@@ -102,6 +114,11 @@ fun SetupFlow(resumeTick: Int, onDone: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun Hero(color: Color) = Box(Modifier.padding(top = 24.dp).size(88.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+    Ico(R.drawable.ic_shield, null, Modifier.size(50.dp), Color.White)
 }
 
 /** One button: Android asks for the permissions, then to make Kavach the phone app. */
@@ -125,12 +142,13 @@ private fun AllowStep(resumeTick: Int, onReady: () -> Unit) {
     LaunchedEffect(resumeTick) { if (ready(ctx)) onReady() }
 
     Page {
-        Text("🛡️ " + stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
+        Hero(MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
         Text(stringResource(R.string.welcome_body), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.allow_body))
         BigButton(stringResource(R.string.start_setup), { perms.launch(RUNTIME_PERMISSIONS) })
         if (refused) {
-            Text(stringResource(R.string.allow_needed), color = DangerRed)
+            Text(stringResource(R.string.allow_needed), color = MaterialTheme.colorScheme.error)
             // Android stops showing a prompt after two refusals; the settings page still works.
             SecondaryButton(stringResource(R.string.open_app_settings), {
                 ctx.startActivity(
@@ -188,7 +206,7 @@ private fun DetailsStep(prefs: Prefs, onDone: () -> Unit) {
             FilterChip(lang == "en", { lang = "en" }, label = { Text(stringResource(R.string.english)) })
         }
         Text(stringResource(R.string.consent_body))
-        if (failed) Text(stringResource(R.string.register_failed), color = DangerRed)
+        if (failed) Text(stringResource(R.string.register_failed), color = MaterialTheme.colorScheme.error)
         BigButton(stringResource(if (busy) R.string.register_busy else R.string.consent_agree), {
             busy = true
             failed = false
