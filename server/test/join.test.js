@@ -72,6 +72,13 @@ test('Kavach calls the parent, the audio joins that call, and ending it hangs up
   assert.deepEqual([c.To, c.From, c.TimeLimit], ['+919800000021', '+15550001111', '180']);
   assert.equal(c.Url, `${PUBLIC}/voice/join?call=${callId}`);
   assert.equal((await post('/api/calls/join', { callId }, fam.deviceToken)).status, 409, 'once per call');
+  assert.equal(c.StatusCallback, `${PUBLIC}/voice/status?call=${callId}`);
+  const status = { CallSid: 'CAx', CallStatus: 'busy', SipResponseCode: '486' };
+  const report = (signature) => fetch(`${base}/voice/status?call=${callId}`, {
+    method: 'POST', headers: { 'x-twilio-signature': signature }, body: new URLSearchParams(status),
+  });
+  assert.equal((await report('forged')).status, 403);
+  assert.equal((await report(sign('test-auth-token', c.StatusCallback, status))).status, 204);
 
   const token = /name="token" value="([^"]+)"/.exec(await answered(c.Url, c.To))[1];
   const tw = new WebSocket(`${base.replace('http', 'ws')}/media`);
@@ -83,6 +90,7 @@ test('Kavach calls the parent, the audio joins that call, and ending it hangs up
   const view = await (await fetch(`${base}/api/f/${fam.familyId}?k=${fam.viewKey}`)).json();
   assert.equal(view.calls.length, 1);
   assert.equal(view.calls[0].mode, 'audio');
+  assert.ok(view.calls[0].events.some((e) => /busy, SIP 486/.test(e.text)));
 
   await post('/api/calls/end', { callId }, fam.deviceToken);
   await wait(50);

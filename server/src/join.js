@@ -27,15 +27,17 @@ export function joinAllowedTo(number) {
 }
 
 /** @returns {Promise<string>} the Twilio call SID. Twilio itself ends the call at the time limit. */
-export async function callParent(to, webhookUrl) {
-  const call = await twilio('Calls.json', {
-    To: to,
-    From: config.kavachLineNumber,
-    Url: webhookUrl,
-    Method: 'POST',
-    Timeout: '30',
-    TimeLimit: String(config.join.maxSeconds),
-  });
+export async function callParent(to, webhookUrl, statusUrl) {
+  const call = await twilio('Calls.json', [
+    ['To', to],
+    ['From', config.kavachLineNumber],
+    ['Url', webhookUrl],
+    ['Method', 'POST'],
+    ['Timeout', '30'],
+    ['TimeLimit', String(config.join.maxSeconds)],
+    ['StatusCallback', statusUrl], // says whether the phone rang, and if not why
+    ...['initiated', 'ringing', 'answered', 'completed'].map((e) => ['StatusCallbackEvent', e]),
+  ]);
   return call.sid;
 }
 

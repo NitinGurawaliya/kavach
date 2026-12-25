@@ -1,5 +1,6 @@
 package app.kavach.guard.telecom
 
+import android.media.AudioManager
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
@@ -22,6 +23,7 @@ class KavachInCallService : InCallService() {
         override fun onStateChanged(call: Call, state: Int) {
             DebugLog.log("call ${CallIds.of(call)} -> ${stateName(state)}")
             changed(call)
+            if (state == Call.STATE_ACTIVE) logAudio()
         }
         override fun onDetailsChanged(call: Call, details: Call.Details) = changed(call, log = false)
         override fun onChildrenChanged(call: Call, children: MutableList<Call>) {
@@ -151,8 +153,18 @@ class KavachInCallService : InCallService() {
         }
     }
 
+    /** For "I cannot hear them": where the sound goes, and how loud. */
+    private fun logAudio() {
+        val a = CallRepo.audio.value ?: return
+        val am = getSystemService(AudioManager::class.java)
+        val vol = am.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
+        DebugLog.log("audio: ${CallAudioState.audioRouteToString(a.route)} muted=${a.isMuted} call volume $vol/$max")
+    }
+
     override fun onCallAudioStateChanged(audioState: CallAudioState?) {
         CallRepo.setAudio(audioState)
+        logAudio()
     }
 }
 

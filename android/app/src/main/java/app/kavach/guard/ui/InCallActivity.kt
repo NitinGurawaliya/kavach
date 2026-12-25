@@ -49,6 +49,7 @@ import kotlinx.coroutines.delay
 class InCallActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = android.media.AudioManager.STREAM_VOICE_CALL // the volume keys change the call, not the ringtone
         setContent {
             KavachTheme {
                 val calls by CallRepo.ui.collectAsState()

@@ -76,6 +76,20 @@ export function createKavach({ store, limits = signupLimits(), clientIp = (req) 
     streamAudio(req, res, { from: req.body?.To || '', callId });
   });
 
+  // Twilio reports each step of that call: did the phone ring, was it busy, did the carrier refuse it.
+  app.post('/voice/status', requireTwilio, (req, res) => {
+    const b = req.body || {};
+    const text = [`Kavach's call to the phone: ${b.CallStatus}`, b.SipResponseCode && `SIP ${b.SipResponseCode}`, b.ErrorCode && `error ${b.ErrorCode}`]
+      .filter(Boolean).join(', ');
+    console.log(`[call ${req.query.call}] ${text}`);
+    const session = registry.calls.get(String(req.query.call || ''))?.session;
+    if (session) {
+      session.logEvent('twilio', text);
+      session.emit('update', session.snapshot());
+    }
+    res.status(204).end();
+  });
+
   app.get('/api/status', (_req, res) => {
     res.json({
       speechToText: features.stt,
@@ -159,7 +173,8 @@ export function createKavach({ store, limits = signupLimits(), clientIp = (req) 
     limits.joinTotal.add('all');
     rec.join = { sid: '' };
     try {
-      rec.join.sid = await callParent(to, `${baseUrl(req)}/voice/join?call=${encodeURIComponent(rec.session.id)}`);
+      const query = `?call=${encodeURIComponent(rec.session.id)}`;
+      rec.join.sid = await callParent(to, `${baseUrl(req)}/voice/join${query}`, `${baseUrl(req)}/voice/status${query}`);
       rec.session.logEvent('twilio', 'Kavach is calling the phone to join');
       if (!registry.live(req.family, rec.session.id)) await hangUp(rec.join.sid); // ended meanwhile
       res.json({ calling: true, maxSeconds: config.join.maxSeconds });

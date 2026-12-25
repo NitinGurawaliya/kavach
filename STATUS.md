@@ -12,7 +12,9 @@ The server also runs on Cloudflare's free plan (Durable Object + SQLite). `npm r
 local Cloudflare runtime with a fake Sarvam server; not yet tried with real keys or a real call.
 
 Kavach now calls the parent's phone to listen (3-minute limit) instead of the phone dialling a US number. Tested
-only against fake Twilio servers; not yet with a real call.
+only against fake Twilio servers.
+First real call (25 Dec, 7:42 PM IST): Twilio accepted Kavach's call but the phone never rang within 30 s, and the
+parent could not hear the caller. Causes unknown; call-status and audio logging were added to find them.
 
 Setup in the app is now: allow, pick the SIM, enter the child's number, done (see DECISIONS.md). The setup steps
 further down describe the old, longer flow. Not yet tried on a real phone.
