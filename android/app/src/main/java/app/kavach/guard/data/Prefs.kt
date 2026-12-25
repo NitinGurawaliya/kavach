@@ -12,6 +12,8 @@ class Prefs(context: Context) {
     var childWhatsapp by str("childWhatsapp", "")
     var parentName by str("parentName", "")
     var parentPhone by str("parentPhone", "")
+    /** The SIM Kavach protects (SimCards id). Empty: any SIM. */
+    var simId by str("simId", "")
     var language by str("language", "hi")
     var serverUrl by str("serverUrl", BuildConfig.SERVER_URL)
     var consentAt by str("consentAt", "")

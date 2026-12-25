@@ -11,6 +11,9 @@ Twilio signatures, one-time stream tokens, sign-up limits); 48/48 server tests g
 The server also runs on Cloudflare's free plan (Durable Object + SQLite). `npm run cf:test` passes on the
 local Cloudflare runtime with a fake Sarvam server; not yet tried with real keys or a real call.
 
+Setup in the app is now: allow, pick the SIM, enter the child's number, done (see DECISIONS.md). The setup steps
+further down describe the old, longer flow. Not yet tried on a real phone.
+
 ## What works (verified here)
 
 | Area | How it was verified |

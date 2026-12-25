@@ -82,7 +82,10 @@ class ProtectionController(
         started = true
         val startedAt = System.currentTimeMillis()
         DebugLog.log("protect: ${if (mergeTest) "MERGE TEST" else "protected call"} answered ${handle.describe()}")
-        CallRepo.setProtection(ProtectionUi(active = true, mode = if (prefs.autoMerge) "merging" else "signals"))
+        // The Kavach line can only be merged on the SIM that has the call.
+        val simOk = SimCards.isChosen(context, prefs.simId, call.details?.accountHandle)
+        val canMerge = prefs.autoMerge && simOk && prefs.kavachLine.isNotEmpty()
+        CallRepo.setProtection(ProtectionUi(active = true, mode = if (canMerge) "merging" else "signals"))
         CallService.start(context)
 
         scope.launch {
@@ -93,11 +96,16 @@ class ProtectionController(
 
         sampler = SignalSampler(context, startedAt) { s -> scope.launch(Dispatchers.IO) { api.signal(callId, s) } }.also { it.start() }
 
-        if (prefs.autoMerge && prefs.kavachLine.isNotEmpty()) {
+        if (canMerge) {
             // Give the server ~1 s to record calls/start before the Twilio leg arrives (pairing).
             main.postDelayed({ if (!finished) merge.start(handle) }, 800)
         } else {
-            DebugLog.log("protect: auto-merge ${if (prefs.kavachLine.isEmpty()) "impossible (no Kavach line number)" else "switched off"}: signals-only mode")
+            val why = when {
+                prefs.kavachLine.isEmpty() -> "impossible (no Kavach line number)"
+                !simOk -> "skipped (call is on the other SIM)"
+                else -> "switched off"
+            }
+            DebugLog.log("protect: auto-merge $why: signals-only mode")
         }
     }
 

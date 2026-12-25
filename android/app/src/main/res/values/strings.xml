@@ -22,58 +22,21 @@
     <string name="scam_title">This looks like a SCAM</string>
     <string name="calling">Calling…</string>
     <string name="on_hold">On hold</string>
-    <string name="kavach_line">Kavach line</string>
 
-    <string name="welcome_title">Kavach</string>
-    <string name="welcome_1">Protects your parent from scam phone calls.</string>
-    <string name="welcome_2">When an unknown number calls, Kavach listens and warns you on WhatsApp.</string>
-    <string name="welcome_3">If it is surely a scam, Kavach cuts the call and tells them why, in Hindi.</string>
-    <string name="welcome_hi">कवच आपके माता-पिता को धोखे वाली कॉल से बचाता है।</string>
-    <string name="start_setup">Start setup</string>
-    <string name="next">Next</string>
+    <string name="start_setup">Start</string>
     <string name="back">Back</string>
-    <string name="details_title">Who is who</string>
-    <string name="child_name">Your name (son / daughter)</string>
-    <string name="child_whatsapp">Your WhatsApp number</string>
-    <string name="parent_name">Parent\'s name (e.g. Mummy)</string>
-    <string name="parent_phone">Parent\'s phone number (this phone, +91…)</string>
-    <string name="alert_language">Language for warnings</string>
+    <string name="child_whatsapp">Child\'s WhatsApp number</string>
+    <string name="parent_phone">This SIM\'s phone number</string>
     <string name="hindi" translatable="false">हिंदी</string>
     <string name="english" translatable="false">English</string>
-    <string name="advanced">Advanced</string>
-    <string name="server_url" translatable="false">Server URL</string>
-    <string name="consent_title">Parent\'s consent</string>
-    <string name="consent_agree" translatable="false">हाँ, मैं सहमत हूँ</string>
-    <string name="consent_no" translatable="false">नहीं</string>
-    <string name="consent_speak" translatable="false">🔊 सुनिए</string>
-    <string name="consent_needed">Without consent Kavach will not protect calls.</string>
-    <string name="role_title">Make Kavach the phone app</string>
-    <string name="role_body">Kavach must be the default phone app to protect calls. Tap below and choose Kavach.</string>
-    <string name="role_button">Make Kavach the phone app</string>
-    <string name="role_done">✅ Kavach is the phone app</string>
-    <string name="perms_title">Permissions</string>
-    <string name="perms_body">Allow phone, contacts and notifications. Then turn on Usage access for Kavach (it lets Kavach see if a banking or screen-sharing app is opened during a call).</string>
-    <string name="perms_button">Allow permissions</string>
+    <string name="consent_agree">Parent agrees, turn on</string>
     <string name="usage_button">Turn on Usage access for Kavach</string>
-    <string name="usage_done">✅ Usage access is on</string>
-    <string name="perms_done">✅ Permissions allowed</string>
-    <string name="register_title">Connect to Kavach</string>
-    <string name="register_button">Connect</string>
     <string name="register_busy">Connecting…</string>
-    <string name="register_failed">Could not reach the Kavach server. Check the internet and the server URL (Advanced).</string>
-    <string name="register_done">✅ Connected. You will get a WhatsApp welcome message.</string>
-    <string name="test_title">Test protection</string>
-    <string name="test_body">This calls the Kavach line from this phone. Your dashboard should show "Test call from %1$s". Hang up after a few seconds.</string>
-    <string name="test_button">Make a test call</string>
-    <string name="pin_title">Set a 4-digit PIN</string>
-    <string name="pin_body">Settings are behind a long-press on the shield and this PIN, so the parent can\'t change things by accident.</string>
-    <string name="pin_hint">4-digit PIN</string>
-    <string name="done_title">%1$s is protected</string>
-    <string name="done_body">You can give the phone back now. Nothing else to do.</string>
+    <string name="register_failed">Could not connect. Check the internet and try again.</string>
+    <string name="done_body">If a scam call comes, your child gets a WhatsApp alert and Kavach cuts the call.</string>
     <string name="finish">Finish</string>
-    <string name="skip">Skip</string>
 
-    <string name="home_protected">%1$s is protected</string>
+    <string name="home_protected">This phone is protected</string>
     <string name="home_not_protected">Protection is not set up</string>
     <string name="tab_keypad">Keypad</string>
     <string name="tab_contacts">Contacts</string>
@@ -95,4 +58,12 @@
     <string name="cut_title">Call cut for your safety</string>
     <string name="cut_call_child">Call %1$s</string>
     <string name="ok">OK</string>
+    <string name="welcome_body">Protects this phone from scam calls and alerts your child.</string>
+    <string name="allow_body">Android will ask a few questions. Tap Allow, then choose Kavach as the phone app.</string>
+    <string name="allow_needed">Kavach can only protect calls with these permissions and as the phone app.</string>
+    <string name="open_app_settings">Open Kavach in Android settings</string>
+    <string name="sim_title">Which SIM should Kavach protect?</string>
+    <string name="child_title">Who should get the alert?</string>
+    <string name="consent_body">Ask your parent first: when an unknown number calls, Kavach listens to the call to check for scams. The sound is not saved.</string>
+    <string name="usage_optional">Optional: lets Kavach notice if a banking or screen-sharing app is opened during a call.</string>
 </resources>

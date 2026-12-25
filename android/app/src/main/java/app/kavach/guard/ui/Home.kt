@@ -54,7 +54,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * The parent's home screen: a big shield status, a big keypad and the contacts list.
- * Long-press the shield + PIN opens the child's settings.
+ * Long-press the shield opens the child's settings (with a PIN, if an older setup set one).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -68,14 +68,14 @@ fun HomeScreen(initialNumber: String, onOpenSettings: () -> Unit) {
         val protectedNow = prefs.protectionReady && isDefaultDialer(ctx)
         Row(
             Modifier.fillMaxWidth().background(if (protectedNow) SafeGreen else CautionAmber)
-                .combinedClickable(onClick = {}, onLongClick = { askPin = true })
+                .combinedClickable(onClick = {}, onLongClick = { if (prefs.pin.isEmpty()) onOpenSettings() else askPin = true })
                 .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("🛡️", fontSize = 40.sp)
             Spacer(Modifier.padding(6.dp))
             Text(
-                if (protectedNow) stringResource(R.string.home_protected, prefs.parentName) else stringResource(R.string.home_not_protected),
+                if (protectedNow) stringResource(R.string.home_protected) else stringResource(R.string.home_not_protected),
                 color = Color.White, style = MaterialTheme.typography.titleLarge,
             )
         }

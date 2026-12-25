@@ -17,6 +17,12 @@ One line each: decision — why. Doc URLs used are listed at the end.
 - Vertex default location `asia-south1` (Mumbai) — the model is listed there; `VERTEX_LOCATION=global` also works.
 - Public endpoints fail closed: no `ADMIN_KEY` means the main dashboard shows demos only, and no `TWILIO_AUTH_TOKEN` means `/voice` returns 403. The `/media` token goes in a `<Parameter>` because Twilio does not support query strings on `<Stream url>`.
 - When several families share a parent number, the oldest sign-up gets the call unless only a newer one has just reported it. When the caller ID matches no family and several families have a call waiting, the stream stays unpaired. Both avoid showing a call to the wrong family.
+- Setup was cut to three screens at the owner's request (replaces PLAN.md 4.3): allow, then SIM + child's number,
+  then done. Names, PIN, test call and the separate spoken consent screen are gone; consent is now the button that
+  turns protection on, with the text above it. The parent's number is read from the SIM and asked for only when the
+  SIM does not report it. The child's number is not verified (no OTP yet). Calls on the other SIM get
+  on-device signals only, because the Kavach line can only be merged on the SIM that has the call.
+  The server address can no longer be edited in the app: build with `KAVACH_SERVER_URL`.
 - On Cloudflare the AI judge uses Vertex's `global` endpoint: `gemini-3.8-flash` returned 404 in `asia-south1` for the project in use. Transcripts sent to the AI may therefore be processed outside India.
 - Cloudflare hosting uses one Durable Object for everything: pairing a Twilio stream with a family needs all calls in one place, and a single object kept awake all day stays inside the free plan's daily duration (10,800 of 13,000 GB-s). Many families at once would need one object per family.
 - On Cloudflare only families and sign-up counts are written to SQLite. Transcripts stay in memory; an alarm keeps the object awake for 24 h after the last call so the family can still read them.
