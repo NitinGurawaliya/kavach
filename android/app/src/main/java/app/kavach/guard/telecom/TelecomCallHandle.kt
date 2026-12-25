@@ -39,6 +39,7 @@ fun stateName(s: Int): String = mapState(s).name
 /** Adapter so the pure-Kotlin MergeStateMachine can drive a real Telecom call. */
 class TelecomCallHandle(val call: Call) : CallHandle {
     override val id: String get() = CallIds.of(call)
+    override val number: String get() = call.number()
     override val state: CallState get() = mapState(call.stateCompat())
     override val canMergeConference: Boolean get() = call.details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true
     override val isConference: Boolean get() = call.isConferenceCall()

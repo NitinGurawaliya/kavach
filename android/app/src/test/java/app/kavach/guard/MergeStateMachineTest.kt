@@ -4,7 +4,7 @@ import app.kavach.guard.core.*
 import org.junit.Assert.*
 import org.junit.Test
 
-class FakeCall(override val id: String, var st: CallState = CallState.ACTIVE) : CallHandle {
+class FakeCall(override val id: String, var st: CallState = CallState.ACTIVE, override val number: String = "") : CallHandle {
     override val state get() = st
     override var canMergeConference = true
     override var isConference = false
@@ -127,7 +127,7 @@ class MergeStateMachineTest {
         scam.st = CallState.HOLDING
         k.st = CallState.ACTIVE
         m.onStateChanged() // nothing ever merges
-        host.advance(8_001)
+        host.advance(12_001)
         assertEquals(MergeStateMachine.Phase.FAILED, m.phase)
         assertTrue(k.actions.contains("disconnect"))
         assertTrue(scam.actions.contains("unhold"))
@@ -211,6 +211,47 @@ class MergeStateMachineTest {
         // A late call from Kavach is not picked up any more.
         m.onKavachCallAdded(FakeCall("late", CallState.RINGING))
         assertNull(m.kavach)
+    }
+
+    /** Exactly what a Jio phone did on 25 Dec 2026: both calls were replaced when they were joined. */
+    private fun joiningOnJio(conferenceComes: Boolean): Triple<FakeHost, FakeCall, MergeStateMachine> {
+        val host = FakeHost()
+        val scam = FakeCall("c1", number = "+917000012345"); host.calls += scam
+        val m = MergeStateMachine(host, settleMs = 1_500)
+        m.start(scam)
+        val k = FakeCall("c2", CallState.RINGING, "+12605297181"); host.calls += k
+        m.onKavachCallAdded(k)
+        scam.st = CallState.HOLDING; k.st = CallState.ACTIVE
+        m.onStateChanged()
+        host.advance(5_600)
+        if (conferenceComes) {
+            host.calls += FakeCall("c3", number = "7000012345")
+            host.calls += FakeCall("c4", number = "+12605297181")
+            host.calls += FakeCall("c5").apply { isConference = true }
+        }
+        scam.st = CallState.DISCONNECTED
+        m.onStateChanged()
+        return Triple(host, scam, m)
+    }
+
+    @Test fun joiningThatReplacesBothCallsIsAMerge() {
+        val (host, _, m) = joiningOnJio(conferenceComes = true)
+        assertEquals("not over yet", MergeStateMachine.Phase.MERGING, m.phase)
+        host.advance(50)
+        (host.calls.last() as FakeCall).children += listOf("c3", "c4")
+        m.onStateChanged()
+        assertEquals(MergeStateMachine.Phase.MERGED, m.phase)
+        assertEquals(listOf("c3", "c4", "c5"), listOf(m.scam!!.id, m.kavach!!.id, m.conference!!.id))
+        assertTrue(host.calls.filterIsInstance<FakeCall>().none { "disconnect" in it.actions })
+        host.advance(20_000)
+        assertEquals(MergeStateMachine.Phase.MERGED, m.phase)
+    }
+
+    @Test fun callerHangingUpWhileJoiningStillEndsIt() {
+        val (host, _, m) = joiningOnJio(conferenceComes = false)
+        host.advance(2_600)
+        assertEquals(MergeStateMachine.Phase.ABORTED, m.phase)
+        assertEquals(CallState.DISCONNECTED, m.kavach!!.state)
     }
 
     @Test fun doesNotStartOnANonActiveCall() {

@@ -63,7 +63,7 @@ class KavachInCallService : InCallService() {
         CallRepo.refresh()
 
         val handled = try {
-            handleKavachCall(call) || run { handleProtection(call); false }
+            isJoinedLeg(call) || handleKavachCall(call) || run { handleProtection(call); false }
         } catch (e: Exception) {
             // Protection must never break the phone call itself.
             DebugLog.log("protect: error ${e.javaClass.simpleName} ${e.message}")
@@ -74,6 +74,17 @@ class KavachInCallService : InCallService() {
         else if (call.stateCompat() == Call.STATE_RINGING) Notifications.showIncoming(this, call)
         else Notifications.openInCall(this)
         CallService.start(this)
+    }
+
+    /**
+     * Joining two calls on VoLTE adds new call objects for the same people. They never ring; they are
+     * not new calls to protect, answer or refuse.
+     */
+    private fun isJoinedLeg(call: Call): Boolean {
+        val merging = controllers.values.any { !it.finished && it.isJoining }
+        if (!merging || call.stateCompat() == Call.STATE_RINGING) return false
+        DebugLog.log("protect: ${CallIds.of(call)} belongs to the joined call")
+        return true
     }
 
     /** Kavach calling this phone to listen: answer it for the call that is waiting, else refuse it. */
@@ -144,9 +155,10 @@ class KavachInCallService : InCallService() {
         super.onCallRemoved(call)
         call.unregisterCallback(callback)
         DebugLog.log("call removed ${CallIds.of(call)}")
-        controllers.remove(call)?.finish("call removed")
         CallRepo.forget(call)
-        controllers.values.forEach { it.onAnyCallChanged() }
+        controllers.values.forEach { it.onAnyCallChanged() } // ends the ones whose call is over
+        if (CallRepo.calls.isEmpty()) controllers.values.forEach { it.finish("no calls left") }
+        controllers.values.removeAll { it.finished }
         if (CallRepo.calls.isEmpty()) {
             Notifications.cancelIncoming(this)
             CallService.stop(this)

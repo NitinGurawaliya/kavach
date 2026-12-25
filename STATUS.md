@@ -13,8 +13,10 @@ local Cloudflare runtime with a fake Sarvam server; not yet tried with real keys
 
 Kavach now calls the parent's phone to listen (3-minute limit) instead of the phone dialling a US number. Tested
 only against fake Twilio servers.
-First real call (25 Dec, 7:42 PM IST): Twilio accepted Kavach's call but the phone never rang within 30 s, and the
-parent could not hear the caller. Causes unknown; call-status and audio logging were added to find them.
+Real-phone tests on 25 Dec 2026 (Jio): Kavach's call was answered and Android really joined the two calls, but
+the app then hung up, because joining replaces the original call objects. Fixed, with a unit test that replays the
+phone's log; the fix itself is not yet tried on a phone. In two other tests Jio did not deliver Kavach's call
+(missed-call SMS instead); the app now asks again up to 3 times. A full scam call has not worked end to end yet.
 
 Setup in the app is now: allow, pick the SIM, enter the child's number, done (see DECISIONS.md). The setup steps
 further down describe the old, longer flow. Not yet tried on a real phone.

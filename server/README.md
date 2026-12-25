@@ -114,7 +114,7 @@ npx wrangler secret put SARVAM_API_KEY        # asks for the value; repeat for e
 |---|---|
 | `POST /api/families` | setup: child/parent names and numbers, language, consentAt → `{familyId, deviceToken, kavachLineNumber, viewKey, dashboardUrl}`; WhatsApps the child a welcome |
 | `POST /api/calls/start` | parent answered an unknown number `{otherNumber, test?}` → `{callId}` |
-| `POST /api/calls/join` | `{callId}` → Kavach calls the parent's phone; the app answers and merges it. 3-minute limit |
+| `POST /api/calls/join` | `{callId}` → Kavach calls the parent's phone; the app answers and merges it. 3-minute limit; up to 3 tries per call |
 | `POST /api/calls/signal` | `{callId, signals:{call_duration_min, banking_app_foreground, remote_app_foreground, remote_app_installed_during_call, foreground_app}}` |
 | `POST /api/calls/note` | merge result `{callId, event:'merged'|'merge_failed', detail}` |
 | `POST /api/calls/end` | `{callId}` |
@@ -170,8 +170,9 @@ Notes:
   URL). `/media` needs the one-time token that a verified `/voice` hands out.
 - **Sign-up** is limited per IP, per alert number and in total (`SIGNUP_*`). The limits are in memory and
   reset on restart (on Cloudflare they are kept in SQLite).
-- **Calls Kavach makes** go only to the family's own number, in `JOIN_PREFIXES` countries, once per protected
+- **Calls Kavach makes** go only to the family's own number, in `JOIN_PREFIXES` countries, only during a protected
   call, with daily limits.
+- **Phone logs** of every family can be read with the admin key (`GET /api/admin/logs`), to debug merging.
 - **Not done:** sign-up does not verify that the person owns the phone numbers they enter.
 
 ---

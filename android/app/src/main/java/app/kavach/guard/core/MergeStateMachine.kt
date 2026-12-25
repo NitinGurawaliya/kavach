@@ -14,6 +14,9 @@ package app.kavach.guard.core
  *      a) kavach.conference(scam)   b) scam.conference(kavach)   c) conferenceCall.mergeConference()
  *  Success = a conference containing both calls appears within [mergeTimeoutMs] of the
  *  Kavach call becoming active.
+ *  On VoLTE the joined conference brings NEW call objects for both people and the two original calls
+ *  disconnect (seen on a real Jio phone). So a call disappearing while merging is not the end of it:
+ *  wait [replaceGraceMs] for a conference, then carry on with the new calls.
  *  Fail safe (timeout, exception, Kavach line not answering, Kavach call dropped):
  *      disconnect the Kavach call, unhold the parent's call, continue in signals-only mode.
  *  The parent is never left on hold or cut off by a failed merge.
@@ -22,6 +25,7 @@ enum class CallState { NEW, CONNECTING, DIALING, RINGING, ACTIVE, HOLDING, DISCO
 
 interface CallHandle {
     val id: String
+    val number: String
     val state: CallState
     /** Details.CAPABILITY_MERGE_CONFERENCE on this call */
     val canMergeConference: Boolean
@@ -58,12 +62,13 @@ interface MergeHost {
 
 class MergeStateMachine(
     private val host: MergeHost,
-    val mergeTimeoutMs: Long = 8_000,
+    val mergeTimeoutMs: Long = 12_000,
     val dialTimeoutMs: Long = 25_000,
     val holdGraceMs: Long = 1_200,
     val attemptWaitMs: Long = 2_000,
     /** Pause between Kavach's call becoming active and the first merge attempt. */
     val settleMs: Long = 0,
+    val replaceGraceMs: Long = 2_500,
 ) {
     enum class Phase { IDLE, PLACING, KAVACH_DIALING, MERGING, MERGED, FAILED, ABORTED }
 
@@ -76,6 +81,11 @@ class MergeStateMachine(
     var lastMethod: String? = null
         private set
 
+    /** The joined call, once merged. */
+    var conference: CallHandle? = null
+        private set
+
+    private var vanished = false
     private var startedAt = 0L
     private var activeAt = 0L
     private val timers = mutableListOf<Cancellable>()
@@ -144,6 +154,20 @@ class MergeStateMachine(
         val s = scam ?: return
         val k = kavach
 
+        if (k != null && isMerged()) {
+            succeed()
+            return
+        }
+        if (phase == Phase.MERGING && (s.state == CallState.DISCONNECTED || k?.state == CallState.DISCONNECTED)) {
+            if (!vanished) {
+                vanished = true
+                log("a call disappeared while merging: waiting for the conference that may replace it")
+                later(replaceGraceMs) {
+                    if (s.state == CallState.DISCONNECTED) abort("protected call ended") else fail("Kavach call disconnected before merge")
+                }
+            }
+            return
+        }
         if (s.state == CallState.DISCONNECTED) {
             log("protected call ended during merge")
             abort("protected call ended")
@@ -155,11 +179,6 @@ class MergeStateMachine(
         }
         if (k == null) return
 
-        if (isMerged()) {
-            succeed()
-            return
-        }
-
         if (phase == Phase.KAVACH_DIALING && k.state == CallState.ACTIVE) {
             phase = Phase.MERGING
             activeAt = host.now()
@@ -170,7 +189,7 @@ class MergeStateMachine(
     }
 
     private fun nextAttempt() {
-        if (phase != Phase.MERGING) return
+        if (phase != Phase.MERGING || vanished) return
         val s = scam ?: return
         val k = kavach ?: return
         attempt += 1
@@ -229,12 +248,29 @@ class MergeStateMachine(
         val s = scam ?: return false
         val k = kavach ?: return false
         if (s.parentId != null && s.parentId == k.parentId) return true
-        val conf = host.allCalls().firstOrNull { it.isConference && it.state != CallState.DISCONNECTED } ?: return false
+        val kids = findConference()?.childIds() ?: return false
+        // While we are merging, a conference of two is ours even if its calls are new objects.
+        return (s.id in kids && k.id in kids) || (phase == Phase.MERGING && kids.size >= 2)
+    }
+
+    /** Continue with the calls inside the conference if they replaced the original ones. */
+    private fun adopt(conf: CallHandle) {
+        conference = conf
         val kids = conf.childIds()
-        return s.id in kids && k.id in kids
+        val s = scam ?: return
+        val k = kavach ?: return
+        if (s.id in kids && k.id in kids) return
+        val inside = host.allCalls().filter { it.id in kids }
+        val newKavach = inside.firstOrNull { PhoneNumbers.sameLine(it.number, k.number) }
+            ?: inside.firstOrNull { !PhoneNumbers.sameLine(it.number, s.number) } ?: return
+        val newScam = inside.firstOrNull { it.id != newKavach.id } ?: return
+        log("calls were replaced: protected ${s.id} -> ${newScam.id}, Kavach ${k.id} -> ${newKavach.id}")
+        scam = newScam
+        kavach = newKavach
     }
 
     private fun succeed() {
+        findConference()?.let { adopt(it) }
         phase = Phase.MERGED
         cancelTimers()
         val ms = if (activeAt > 0) host.now() - activeAt else -1

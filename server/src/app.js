@@ -102,6 +102,12 @@ export function createKavach({ store, limits = signupLimits(), clientIp = (req) 
     });
   });
 
+  // The phones' own logs, for the owner to find out why a call was not joined.
+  app.get('/api/admin/logs', (req, res) => {
+    if (!isAdminRequest(req)) return res.status(403).json({ error: 'needs the admin key' });
+    res.json(Object.fromEntries(store.debug));
+  });
+
   app.get('/api/samples', (_req, res) => res.json(listSamples()));
 
   const demoLimit = new RateLimiter(30, 60_000);
@@ -160,19 +166,26 @@ export function createKavach({ store, limits = signupLimits(), clientIp = (req) 
   app.post('/api/calls/start', auth, (req, res) => res.json(registry.start(req.family, req.body)));
 
   // The app asks Kavach to call this phone, then answers and merges that call. Only the family's own
-  // number is ever called, only during a protected call, once per call.
+  // number is ever called, only during a protected call. The app may ask again if the call did not arrive.
   app.post('/api/calls/join', auth, async (req, res) => {
     const rec = registry.live(req.family, req.body?.callId);
     if (!rec) return res.status(404).json({ error: 'no live call' });
-    if (rec.join) return res.status(409).json({ error: 'already calling for this call' });
+    if (rec.twilio || rec.twilioDone || rec.join?.busy) return res.status(409).json({ error: 'already on this call' });
+    if (rec.join?.count >= 3) return res.status(429).json({ error: 'tried 3 times already' });
     const to = req.family.parentPhone;
     if (!joinConfigured()) return res.status(503).json({ error: 'Twilio or KAVACH_LINE_NUMBER is not set' });
     if (!joinAllowedTo(to)) return res.status(403).json({ error: 'Kavach does not call numbers in this country' });
-    if (!limits.joinNumber.allowed(to) || !limits.joinTotal.allowed('all')) return res.status(429).json({ error: 'daily call limit reached' });
-    limits.joinNumber.add(to);
-    limits.joinTotal.add('all');
-    rec.join = { sid: '' };
+    if (!rec.join) { // tries that never connect cost nothing, so they count once
+      if (!limits.joinNumber.allowed(to) || !limits.joinTotal.allowed('all')) return res.status(429).json({ error: 'daily call limit reached' });
+      limits.joinNumber.add(to);
+      limits.joinTotal.add('all');
+      rec.join = { sid: '', count: 0 };
+    }
+    rec.join.count++;
+    rec.join.busy = true;
     try {
+      if (rec.join.sid) await hangUp(rec.join.sid); // never two at once
+      rec.join.sid = '';
       const query = `?call=${encodeURIComponent(rec.session.id)}`;
       rec.join.sid = await callParent(to, `${baseUrl(req)}/voice/join${query}`, `${baseUrl(req)}/voice/status${query}`);
       rec.session.logEvent('twilio', 'Kavach is calling the phone to join');
@@ -182,6 +195,8 @@ export function createKavach({ store, limits = signupLimits(), clientIp = (req) 
       console.error('join failed:', err.message);
       rec.session.logEvent('twilio', `Kavach could not call the phone: ${err.message}`);
       res.status(502).json({ error: err.message });
+    } finally {
+      rec.join.busy = false;
     }
   });
 
