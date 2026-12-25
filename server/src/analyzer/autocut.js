@@ -1,7 +1,11 @@
-// When may Kavach cut a call? Only when near-certain (PLAN.md §5.4):
-// level is scam AND (a critical rule hit — OTP, PIN/CVV/card, remote app —
-// OR AI risk >= 85 OR a remote-control app is in the foreground).
+// When may Kavach cut a call? Only when near-certain, and never on one opinion alone:
+//  - the AI judge says scam (85+) and two checks agree: its quotes are really in the transcript
+//    (or the rules are certain by themselves), and the rules saw something too (or the AI said scam twice);
+//  - or the AI is unavailable and the rules are certain: an OTP/PIN/remote-app request plus a scam story;
+//  - or a remote-control app is open on the phone during the call.
+// Mentioning an OTP is not enough: delivery agents and cab drivers ask for one too.
 // Never on caution, never on test calls, never on saved contacts.
+import { rulesAreCertain } from './rules.js';
 
 export const AI_CUT_AT = 85;
 
@@ -14,13 +18,22 @@ export function autoCutDecision(snap) {
   if (snap.test) return no('test call');
   if (snap.fromContact) return no('saved contact');
   if (snap.cut) return no('already cut');
+  if (snap.endedAt) return no('call is over');
   if (snap.level !== 'scam') return no(`level is ${snap.level}`);
 
   const evidence = [];
-  for (const h of snap.ruleHits || []) {
-    if (h.critical) evidence.push(`${h.label}: "${h.quote || h.match}"`);
+  const hits = snap.ruleHits || [];
+  const certain = rulesAreCertain(hits);
+  const aiSaysScam = snap.aiRisk >= AI_CUT_AT && snap.aiVerdict === 'scam';
+  const agreed = aiSaysScam && (snap.aiVerified || certain) && (hits.length > 0 || snap.aiScamChecks >= 2);
+  if (agreed) {
+    const flag = snap.aiVerified && snap.redFlags?.find((f) => !f.signal);
+    if (flag) evidence.push(`${flag.why}: "${flag.quote}"`);
   }
-  if (snap.aiRisk != null && snap.aiRisk >= AI_CUT_AT) evidence.push(`AI judge risk ${snap.aiRisk}%`);
+  if (agreed || (!snap.aiDecides && certain)) {
+    for (const h of hits) if (h.critical) evidence.push(`${h.label}: "${h.quote || h.match}"`);
+  }
+  if (agreed) evidence.push(`AI judge risk ${snap.aiRisk}%`);
   if (snap.signals?.remote_app_foreground) evidence.push(`Remote-control app open${snap.signals.foreground_app ? ` (${snap.signals.foreground_app})` : ''}`);
   if (!evidence.length) return no('scam level but nothing near-certain: warn only');
   return { cut: true, reason: evidence[0], evidence };

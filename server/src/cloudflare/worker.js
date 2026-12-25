@@ -15,8 +15,9 @@ import digitalArrest from '../../samples/digital-arrest.json';
 import digitalArrestOtp from '../../samples/digital-arrest-otp.json';
 import electricity from '../../samples/electricity-anydesk.json';
 import clinic from '../../samples/genuine-clinic.json';
+import delivery from '../../samples/genuine-delivery.json';
 
-useSamples([bankOtp, digitalArrest, digitalArrestOtp, electricity, clinic]);
+useSamples([bankOtp, digitalArrest, digitalArrestOtp, electricity, clinic, delivery]);
 
 const PORT = 8080; // only a routing key inside this Worker
 const KEEP_HISTORY_MS = 24 * 3_600_000;

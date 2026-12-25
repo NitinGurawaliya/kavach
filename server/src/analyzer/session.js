@@ -3,8 +3,9 @@
 // so a scammer who calms down mid-call does not clear the warning.
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
-import { scanRules, guessScamType } from './rules.js';
-import { judgeTranscript } from './llm.js';
+import { scanRules, guessScamType, rulesAreCertain, rulesAreStrong } from './rules.js';
+import { judgeTranscript, quoteIsReal } from './llm.js';
+import { AI_CUT_AT } from './autocut.js';
 import { scoreSignals } from './signals.js';
 import { config, features } from '../config.js';
 
@@ -34,6 +35,8 @@ export class CallSession extends EventEmitter {
     this.rules = { score: 0, hits: [] };
     this.ai = null;
     this.aiError = null;
+    this.aiVerified = false; // at least one of the AI's quotes is really in the transcript
+    this.aiScamChecks = 0; // how many checks in a row said scam, with real quotes
     this.risk = 0;
     this.level = 'safe';
     this.alerts = [];
@@ -47,7 +50,8 @@ export class CallSession extends EventEmitter {
     this.cut = null;
     this.events = []; // timeline: merges, signals, level changes, cuts
 
-    this._llmInFlight = false;
+    this._llmInFlight = null; // the running check
+    this._judgedHitIds = new Set();
     this._llmTimer = null;
     this._lastLlmAt = 0;
     this._charsAtLastLlm = 0;
@@ -56,6 +60,11 @@ export class CallSession extends EventEmitter {
 
   get transcript() {
     return this.lines.map((l) => l.text).join(' ');
+  }
+
+  /** The same, with who said it where that is known. */
+  get script() {
+    return this.lines.map((l) => (l.speaker ? `${l.speaker}: ${l.text}` : l.text)).join('\n');
   }
 
   /** Add a finished piece of speech from the call. */
@@ -88,10 +97,34 @@ export class CallSession extends EventEmitter {
     this.emit('update', this.snapshot());
   }
 
+  get _aiJudgedAllHits() {
+    return Boolean(this.ai) && this.rules.hits.every((h) => this._judgedHitIds.has(h.id));
+  }
+
+  /** False without AI, or when it failed before it could judge every warning sign. */
+  get aiDecides() {
+    return this.useLlm && !(this.aiError && !this._aiJudgedAllHits);
+  }
+
+  /**
+   * Word rules are fast but cannot tell a delivery OTP from a bank OTP, so the AI decides when it works:
+   * until it has answered, and when it says safe, rules alone stay quiet. If there are many warning
+   * signs they still show a caution, in case the AI is slow or wrong. Without AI the rules decide.
+   */
+  _ruleRisk() {
+    if (!this.aiDecides) return this.rules.score;
+    const t = config.thresholds;
+    const judged = this._aiJudgedAllHits;
+    const speakUp = rulesAreStrong(this.rules.hits) || (judged && this.ai.risk >= t.caution);
+    return Math.min(this.rules.score, speakUp ? t.scam - 1 : t.caution - 1);
+  }
+
   _recompute() {
-    const aiRisk = this.ai ? this.ai.risk : 0;
+    // An AI verdict without one real quote may be made up: warn at most, unless the rules are certain too.
+    const trusted = this.aiVerified || rulesAreCertain(this.rules.hits);
+    const aiRisk = !this.ai ? 0 : trusted ? this.ai.risk : Math.min(this.ai.risk, config.thresholds.scam - 1);
     const sig = this.signalResult;
-    let risk = Math.max(this.rules.score, aiRisk);
+    let risk = Math.max(this._ruleRisk(), aiRisk);
     if (risk > 0 || sig.add > 0) risk = Math.min(100, risk + sig.add);
     risk = Math.max(risk, sig.floor);
     this.risk = Math.max(this.risk, risk); // never drops during a call
@@ -108,46 +141,68 @@ export class CallSession extends EventEmitter {
     if (changed) this.emit('level', this.level, this.snapshot());
   }
 
+  /** Is there enough new speech to ask again? Sooner once something suspicious was said. */
+  _worthAsking() {
+    const newChars = this.transcript.length - this._charsAtLastLlm;
+    return this._newHit() || newChars >= (this.rules.hits.length ? 40 : 100);
+  }
+
+  _newHit() {
+    return this.rules.hits.some((h) => !this._hitIdsAtLastLlm.has(h.id));
+  }
+
   _maybeAskAi() {
     if (!this.useLlm) return;
     clearTimeout(this._llmTimer);
-    // Wait for a short pause in speech, then ask, so we batch a few sentences.
-    this._llmTimer = setTimeout(() => this._askAi(), 1200);
+    // Wait for a short pause in speech, then ask, so we batch a few sentences. A new warning sign cannot wait.
+    this._llmTimer = setTimeout(() => this._askAi(), this._newHit() ? 200 : 1200);
   }
 
-  async _askAi(force = false) {
-    if (this._llmInFlight) return;
-    const text = this.transcript;
-    const newChars = text.length - this._charsAtLastLlm;
-    const newHit = this.rules.hits.some((h) => !this._hitIdsAtLastLlm.has(h.id));
-    const sinceLast = Date.now() - this._lastLlmAt;
-    if (!force && !(newHit || newChars >= 100)) return;
-    if (!force && sinceLast < 3500) {
-      this._llmTimer = setTimeout(() => this._askAi(), 3500 - sinceLast);
-      return;
+  _askAi(force = false) {
+    if (this._llmInFlight) return this._llmInFlight;
+    if (!force && (this.endedAt || !this._worthAsking())) return null;
+    const wait = (this._newHit() ? 1000 : 3500) - (Date.now() - this._lastLlmAt);
+    if (!force && wait > 0) {
+      this._llmTimer = setTimeout(() => this._askAi(), wait);
+      return null;
     }
+    this._llmInFlight = this._check().finally(() => {
+      this._llmInFlight = null;
+      // Speech may have arrived while we were waiting on the AI.
+      if (!this.endedAt && this._worthAsking()) this._maybeAskAi();
+    });
+    return this._llmInFlight;
+  }
 
-    this._llmInFlight = true;
+  async _check() {
+    const text = this.transcript;
+    const hitIds = new Set(this.rules.hits.map((h) => h.id));
     this._lastLlmAt = Date.now();
     this._charsAtLastLlm = text.length;
-    this._hitIdsAtLastLlm = new Set(this.rules.hits.map((h) => h.id));
+    this._hitIdsAtLastLlm = hitIds;
     try {
-      this.ai = await this.judge(text);
+      const ai = await this.judge(this.script, { signal: AbortSignal.timeout(8000) }); // then the rules take over
+      const redFlags = ai.redFlags.filter((f) => quoteIsReal(f.quote, text));
+      const invented = ai.redFlags.length - redFlags.length;
+      if (invented) this.logEvent('ai', `Ignored ${invented} AI quote${invented > 1 ? 's' : ''} that nobody said`);
+      this.ai = { ...ai, redFlags };
+      this.aiVerified = redFlags.length > 0;
+      this.aiScamChecks = this.aiVerified && ai.verdict === 'scam' && ai.risk >= AI_CUT_AT ? this.aiScamChecks + 1 : 0;
+      this._judgedHitIds = hitIds;
       this.aiError = null;
     } catch (err) {
       this.aiError = err.message;
-    } finally {
-      this._llmInFlight = false;
     }
     this._recompute();
-    // Speech may have arrived while we were waiting on the AI.
-    if (this.transcript.length - this._charsAtLastLlm >= 100) this._maybeAskAi();
   }
 
-  /** Wait for any pending AI check (used by demo mode and tests). */
+  /** Wait until the AI has judged everything said so far (used by demo mode and tests). */
   async settle() {
+    if (!this.useLlm) return;
+    await this._llmInFlight;
     clearTimeout(this._llmTimer);
-    if (this.useLlm) await this._askAi(true);
+    if (this.transcript.length !== this._charsAtLastLlm) await this._askAi(true);
+    clearTimeout(this._llmTimer);
   }
 
   end() {
@@ -168,7 +223,7 @@ export class CallSession extends EventEmitter {
     const signalFlags = this.signalResult.hits.map((h) => ({ quote: '📱 ' + h.why, why: h.label, signal: true }));
     const redFlags = (ai && ai.redFlags.length
       ? ai.redFlags
-      : this.rules.hits.map((h) => ({ quote: h.quote, why: h.label }))).concat(signalFlags);
+      : (this.level === 'safe' && ai ? [] : this.rules.hits).map((h) => ({ quote: h.quote, why: h.label }))).concat(signalFlags);
     return {
       id: this.id,
       source: this.source,
@@ -178,13 +233,16 @@ export class CallSession extends EventEmitter {
       lines: this.lines,
       risk: this.risk,
       level: this.level,
-      scamType: (ai && ai.scamType) || guessScamType(this.rules.hits) || (this.signalResult.hits.some((h) => h.id.startsWith('remote')) ? 'Remote access / screen-share' : null),
+      scamType: (ai && ai.scamType) || (this.level === 'safe' && ai ? null : guessScamType(this.rules.hits)) || (this.signalResult.hits.some((h) => h.id.startsWith('remote')) ? 'Remote access / screen-share' : null),
       redFlags,
       ruleHits: this.rules.hits,
       ruleScore: this.rules.score,
       aiRisk: ai ? ai.risk : null,
       aiVerdict: ai ? ai.verdict : null,
       aiError: this.aiError,
+      aiDecides: this.aiDecides,
+      aiVerified: this.aiVerified,
+      aiScamChecks: this.aiScamChecks,
       parentMessageHi: ai ? ai.parentMessageHi : '',
       parentMessageEn: ai ? ai.parentMessageEn : '',
       familySummary: ai ? ai.familySummary : '',

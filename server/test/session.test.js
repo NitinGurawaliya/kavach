@@ -25,7 +25,7 @@ test('AI judge can raise the risk above the rules', async () => {
 
 test('risk never goes down during a call', async () => {
   let calls = 0;
-  const judge = async () => (calls++ === 0 ? { risk: 75, verdict: 'scam', redFlags: [], scamType: 'Other', parentMessageHi: '', parentMessageEn: '', familySummary: '' }
+  const judge = async () => (calls++ === 0 ? { risk: 75, verdict: 'scam', redFlags: [{ quote: 'sending money urgently', why: 'pressure' }], scamType: 'Other', parentMessageHi: '', parentMessageEn: '', familySummary: '' }
     : { risk: 5, verdict: 'safe', redFlags: [], scamType: null, parentMessageHi: '', parentMessageEn: '', familySummary: '' });
   const s = new CallSession({ useLlm: true, judge });
   s.addText('Some suspicious sentence about sending money urgently to a new account number');

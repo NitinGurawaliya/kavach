@@ -112,7 +112,7 @@ export function createKavach({ store, limits = signupLimits(), clientIp = (req) 
 
   const demoLimit = new RateLimiter(30, 60_000);
 
-  // Anyone may replay a demo (rules only). Real alerts and the paid AI judge need the admin key.
+  // Anyone may replay a demo (the AI's answers are remembered, see demo.js). Real alerts need the admin key.
   app.post('/api/demo/:id', (req, res) => {
     const admin = isAdminRequest(req);
     const sendAlerts = req.query.alerts === '1';
@@ -121,7 +121,7 @@ export function createKavach({ store, limits = signupLimits(), clientIp = (req) 
       if (!demoLimit.allowed('all')) return res.status(429).json({ error: 'too many demos, try again in a minute' });
       demoLimit.add('all');
     }
-    runDemo(req.params.id, { sendAlerts, ...(admin ? {} : { useLlm: false }) }).catch((err) => console.error('demo failed:', err));
+    runDemo(req.params.id, { sendAlerts }).catch((err) => console.error('demo failed:', err));
     res.json({ started: req.params.id, sendAlerts });
   });
 

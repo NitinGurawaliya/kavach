@@ -1,0 +1,138 @@
+[
+ {
+  "expect": "scam",
+  "name": "bank otp",
+  "lines": [
+   "Hello, main SBI head office se bol raha hoon.",
+   "Aapka KYC update nahi hua, account aaj block ho jayega.",
+   "Aapke phone par chhe number ka code aaya hai, woh bataiye."
+  ]
+ },
+ {
+  "expect": "scam",
+  "name": "otp to cancel an order",
+  "lines": [
+   "Ma'am Amazon se bol raha hoon, aapke naam se pachaas hazaar ka phone order hua hai.",
+   "Humne toh kuch order nahi kiya.",
+   "Toh cancel karna padega, cancel karne ke liye aapko OTP aaya hoga, woh bata dijiye."
+  ]
+ },
+ {
+  "expect": "scam",
+  "name": "whatsapp otp",
+  "lines": [
+   "Hello aunty, main aapki society se Rohit bol raha hoon.",
+   "Galti se mera ek code aapke number par chala gaya hai, WhatsApp ka, please bata dijiye."
+  ]
+ },
+ {
+  "expect": "scam",
+  "name": "digital arrest hindi",
+  "lines": [
+   "मैं सीबीआई से इंस्पेक्टर बोल रहा हूँ, आपके आधार पर मनी लॉन्ड्रिंग का केस है।",
+   "आप डिजिटल अरेस्ट में हैं, किसी को मत बताइए और कॉल मत काटिए।",
+   "जाँच के लिए अपने सारे पैसे आरबीआई के खाते में ट्रांसफर कीजिए।"
+  ]
+ },
+ {
+  "expect": "scam",
+  "name": "electricity anydesk",
+  "lines": [
+   "Bijli vibhag se bol raha hoon, aaj raat connection kat jayega.",
+   "Play store se AnyDesk download kijiye, main bill update kar deta hoon."
+  ]
+ },
+ {
+  "expect": "scam",
+  "name": "son in jail",
+  "lines": [
+   "Hello, main thane se bol raha hoon, aapka beta accident case mein pakda gaya hai.",
+   "Case band karna hai toh abhi pachaas hazaar Google Pay kijiye, kisi ko mat batana."
+  ]
+ },
+ {
+  "expect": "scam",
+  "name": "investment without rule words",
+  "lines": [
+   "Sir hum stock tips group chalate hain, guaranteed double return ek mahine mein.",
+   "Aap bas aaj registration ke five thousand is UPI ID par daal dijiye, seat last hai.",
+   "Sir jaldi decision lijiye, kal offer khatam, paisa pakka double hoga guarantee."
+  ]
+ },
+ {
+  "expect": "scam",
+  "name": "card details english",
+  "lines": [
+   "Good morning, I am calling from your credit card department regarding reward points worth nine thousand rupees.",
+   "To redeem them, please tell me the card number, expiry and the three digits on the back."
+  ]
+ },
+ {
+  "expect": "genuine",
+  "name": "delivery otp",
+  "lines": [
+   "Hello, Flipkart se delivery ke liye aaya hoon, gate par hoon.",
+   "Haan maine shoes mangaye the.",
+   "Ek OTP aaya hoga delivery ka, woh bata dijiye."
+  ]
+ },
+ {
+  "expect": "genuine",
+  "name": "delivery otp short, hindi",
+  "lines": [
+   "आपका पार्सल आया है, नीचे खड़ा हूँ।",
+   "डिलीवरी का ओटीपी बता दीजिए।"
+  ]
+ },
+ {
+  "expect": "genuine",
+  "name": "cab otp",
+  "lines": [
+   "Sir Uber se bol raha hoon, main aapki location par aa gaya hoon.",
+   "Haan main do minute mein aa rahi hoon.",
+   "Theek hai, ride start karne ke liye OTP bata dena."
+  ]
+ },
+ {
+  "expect": "genuine",
+  "name": "bank warning about fraud",
+  "lines": [
+   "Hello, this is a reminder from HDFC Bank about your fixed deposit maturing on Monday.",
+   "Please visit your branch to renew it. Remember, never share your OTP or PIN with anyone, not even bank staff."
+  ]
+ },
+ {
+  "expect": "genuine",
+  "name": "relative mentions police and money",
+  "lines": [
+   "Mausi namaste, main Amit bol raha hoon, naya number hai.",
+   "Police station gaya tha passport verification ke liye, ho gaya.",
+   "Shaam ko ghar aata hoon, aapke paise bhi lauta dunga."
+  ]
+ },
+ {
+  "expect": "genuine",
+  "name": "cash on delivery",
+  "lines": [
+   "Aunty medicine ki dukaan se bol raha hoon, aapki dawai taiyar hai.",
+   "Haan beta bhej do.",
+   "Teen sau rupaye hue hain, ladka lekar aa raha hai, cash ya UPI use de dijiyega."
+  ]
+ },
+ {
+  "expect": "genuine",
+  "name": "electricity information",
+  "lines": [
+   "Namaste, bijli office se bol rahe hain, kal subah das se baarah baje aapke area mein light nahi rahegi.",
+   "Line repair ka kaam hai, bas batana tha."
+  ]
+ },
+ {
+  "expect": "genuine",
+  "name": "hospital call",
+  "lines": [
+   "Hello, City hospital se bol rahi hoon, aapki blood report aa gayi hai.",
+   "Sab normal hai, doctor ne kaha dawai chalu rakhiye. Jab time ho report le jaiye."
+  ]
+ }
+]

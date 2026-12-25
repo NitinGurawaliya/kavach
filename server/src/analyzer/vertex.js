@@ -20,7 +20,7 @@ export function vertexEndpoint(v = config.vertex) {
 
 export function vertexBody(system, user, v = config.vertex) {
   const generationConfig = {
-    temperature: 0.2,
+    temperature: 0,
     maxOutputTokens: 1024,
     responseMimeType: 'application/json',
   };

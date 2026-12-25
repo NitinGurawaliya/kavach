@@ -20,6 +20,7 @@ export const CATEGORIES = [
       /\b(6|six|4|four)[\s-]?digit (code|number|otp)\b/i,
       /\bcode (aaya|aya|aayega|ayega|bataiye|batao|bolo|boliye|share|read)\b/i,
       /\b(message|sms) (me|mein|main) (jo|aaya|aya)\b/i,
+      /(?<!\b(pin|area|promo|coupon|dress) ?)\bcode\b.{0,60}\b(bata|bhej|batao|tell me|send me)/i,
       /ओटीपी|ओ\s?टी\s?पी|कोड बता/u,
     ],
   },
@@ -190,6 +191,22 @@ function snippet(text, index, length) {
     if (space > index + length) end = space;
   }
   return `${start > 0 ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`;
+}
+
+// Things that make a request for an OTP, PIN or app clearly a scam even without the AI judge.
+// Not here: parcels and urgency, because real delivery agents and drivers say those too.
+const SCAM_CONTEXT = ['authority', 'kyc_account', 'digital_arrest', 'payment_transfer', 'prize_lottery'];
+
+/** A secret or remote app was asked for AND something else about the call is wrong. Safe to act on without AI. */
+export function rulesAreCertain(hits) {
+  const critical = hits.filter((h) => h.critical);
+  return critical.length >= 2 || (critical.length === 1 && hits.some((h) => SCAM_CONTEXT.includes(h.id)));
+}
+
+/** Too many warning signs to stay quiet, whatever the AI says. */
+export function rulesAreStrong(hits) {
+  const others = hits.filter((h) => !h.critical).reduce((sum, h) => sum + h.weight, 0);
+  return rulesAreCertain(hits) || others >= 70;
 }
 
 /**

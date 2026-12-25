@@ -125,7 +125,7 @@ function Transcript({ call, interim }) {
   );
 }
 
-const EVENT_ICON = { cut: IconPhoneOff, level: IconFlag, app: IconPhone, twilio: IconEar, stt: IconAlertTriangle, signal: IconAlertTriangle };
+const EVENT_ICON = { cut: IconPhoneOff, level: IconFlag, app: IconPhone, twilio: IconEar, stt: IconAlertTriangle, signal: IconAlertTriangle, ai: IconRobot };
 
 function Events({ call }) {
   const events = call.events || [];
@@ -196,7 +196,7 @@ export function CallDetail({ call, interim }) {
               <Paper key={i} className="flag" p="sm"><Text size="sm" className="wrap">“{f.quote}”</Text><Text size="xs" c="dimmed" mt={2}>{f.why}</Text></Paper>
             ))}
             <Score label="Scam phrases" Icon={IconFlag} value={call.ruleScore} />
-            <Score label="AI judge" Icon={IconRobot} value={call.aiRisk} off={call.aiError ? 'Not available on this call' : call.source === 'demo' ? 'Off in public demos' : 'Not used on this call'} />
+            <Score label="AI judge" Icon={IconRobot} value={call.aiRisk} off={call.aiError ? 'Not available on this call' : 'Not used on this call'} />
           </Stack>
         </Panel>
       </SimpleGrid>

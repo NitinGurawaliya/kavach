@@ -31,6 +31,12 @@ One line each: decision — why. Doc URLs used are listed at the end.
 - Hold, Add call and Merge are off while Kavach is joining, because joining uses the same Android calls.
 - The incoming-call notification uses Android's call style, but Android 15 sometimes drops it silently (seen on the
   emulator; the phone would not ring). The app checks after 0.4 s and sends a plain one instead. `ui-check.sh` tests this.
+- The AI judge decides whether a call is a scam; the word rules no longer cut on "OTP" alone, because delivery agents and
+  cab drivers ask for one too (this changes PLAN.md 5.4). AI models can invent things, so: every AI quote is looked up in
+  the transcript and dropped if nobody said it; the AI alone cannot cut (the rules must have seen something, or a second
+  check must agree); strong rule hits still show a caution if the AI says safe; and if the AI fails, the rules cut only on
+  a secret or remote app plus a scam story. `npm run eval` plays 16 realistic calls to the real AI.
+- Public demo calls now use the AI judge. Their scripts never change, so its answers are remembered and cost little.
 - Icons are Google's Material Symbols (Apache 2.0), copied in as drawables. The app colour is now teal; orange read as a warning.
 - The dashboard is React + Mantine in `dashboard/`. Its build is committed in `server/public`, so the server and the
   Cloudflare deploy need no build step. Run `npm run build` in `dashboard/` after changing it.

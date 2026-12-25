@@ -35,7 +35,7 @@ Scammer ──call──▶ Parent's phone (Kavach = default dialer)
                                                          │
      ≥40 caution: app banner, soft beep, WhatsApp heads-up to the child
      ≥70 scam: red banner, 3 beeps, WhatsApp child + parent
-     scam AND near-certain (OTP/PIN/remote-app ask, AI ≥ 85, AnyDesk on screen): app cuts the call
+     scam AND two checks agree (AI ≥ 85 with real quotes + scam phrases; see DECISIONS.md), or AnyDesk on screen: app cuts the call
 ```
 
 **Two layers of detection, on purpose**

@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { CallSession } from './analyzer/session.js';
+import { judgeTranscript } from './analyzer/llm.js';
 import { guard } from './guardian.js';
 
 let samples = null;
@@ -33,6 +34,16 @@ export function loadSample(id) {
   return sample;
 }
 
+// The scripts never change, so each answer is bought once and public demos can show the real AI judge.
+const answers = new Map();
+async function rememberingJudge(script, opts) {
+  if (!answers.has(script)) {
+    if (answers.size > 200) answers.clear();
+    answers.set(script, await judgeTranscript(script, opts));
+  }
+  return answers.get(script);
+}
+
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -46,7 +57,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function runDemo(id, opts = {}) {
   const sample = loadSample(id);
   const speed = opts.speed ?? 1;
-  const session = new CallSession({ source: 'demo', label: `Demo: ${sample.title}`, useLlm: opts.useLlm, judge: opts.judge });
+  const session = new CallSession({ source: 'demo', label: `Demo: ${sample.title}`, useLlm: opts.useLlm, judge: opts.judge || rememberingJudge });
   guard(session, { sendAlerts: Boolean(opts.sendAlerts) });
   session.emit('update', session.snapshot());
 

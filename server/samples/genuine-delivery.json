@@ -1,0 +1,11 @@
+{
+  "id": "genuine-delivery",
+  "title": "Genuine call: delivery OTP",
+  "lines": [
+    { "speaker": "Caller", "text": "Hello, main Amazon se delivery boy bol raha hoon, aapka parcel aaya hai.", "delayMs": 1200 },
+    { "speaker": "Parent", "text": "Haan, maine mixer order kiya tha.", "delayMs": 2000 },
+    { "speaker": "Caller", "text": "Ji, main gate par khada hoon, neeche aa jaiye.", "delayMs": 2200 },
+    { "speaker": "Caller", "text": "Delivery ka OTP aaya hoga message mein, woh bata dijiye toh main parcel de doon.", "delayMs": 2600 },
+    { "speaker": "Parent", "text": "Theek hai, main neeche aa rahi hoon.", "delayMs": 2200 }
+  ]
+}

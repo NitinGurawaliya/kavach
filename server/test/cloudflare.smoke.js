@@ -101,7 +101,7 @@ try {
 
   assert.match(await (await fetch(`${base}/`)).text(), /Kavach/);
   assert.match(await (await fetch(`${base}/f/abc?k=1`)).text(), /family\.js/);
-  assert.equal((await (await fetch(`${base}/api/samples`)).json()).length, 5);
+  assert.equal((await (await fetch(`${base}/api/samples`)).json()).length, 6);
   ok('pages and samples load');
 
   assert.equal((await fetch(`${base}/voice`, { method: 'POST' })).status, 403);
