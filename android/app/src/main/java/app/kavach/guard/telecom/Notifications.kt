@@ -78,7 +78,9 @@ object Notifications {
         val n = b.build()
         if (!silent) n.flags = n.flags or Notification.FLAG_INSISTENT // keep ringing
         try {
-            context.getSystemService(NotificationManager::class.java).notify(INCOMING_ID, n)
+            val nm = context.getSystemService(NotificationManager::class.java)
+            nm.notify(INCOMING_ID, n)
+            DebugLog.log("incoming notification: sent, allowed=${nm.areNotificationsEnabled()} importance=${nm.getNotificationChannel(CH_INCOMING)?.importance} silent=$silent")
         } catch (e: RuntimeException) {
             DebugLog.log("incoming notification: ${e.javaClass.simpleName} ${e.message}")
         }
